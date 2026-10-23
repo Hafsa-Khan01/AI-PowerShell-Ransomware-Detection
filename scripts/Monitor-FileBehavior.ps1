@@ -59,7 +59,7 @@ $renamed = Register-ObjectEvent -InputObject $watcher -EventName Renamed -Action
 }
 $watcher.EnableRaisingEvents = $true
 
-Write-Host "SentinelPS metadata-only file behavior monitor" -ForegroundColor Cyan
+Write-Host "SCATTER AI metadata-only file behavior monitor" -ForegroundColor Cyan
 Write-Host "Monitoring authorized folder: $root"
 Write-Host "API: $ApiBase"
 Write-Host "Press Ctrl+C to stop. No file contents are read and no files are modified." -ForegroundColor Yellow
