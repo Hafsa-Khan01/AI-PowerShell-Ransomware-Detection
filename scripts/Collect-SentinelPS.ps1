@@ -19,7 +19,7 @@ $logName = 'Microsoft-Windows-PowerShell/Operational'
 $computer = $env:COMPUTERNAME
 $lastRecordId = 0
 
-Write-Host 'SentinelPS read-only PowerShell telemetry collector' -ForegroundColor Cyan
+Write-Host 'SCATTER AI read-only PowerShell telemetry collector' -ForegroundColor Cyan
 Write-Host "Source: $logName (Event ID 4104); API: $ApiBase"
 Write-Host 'Reads existing event logs only. It does not execute, stop, or modify processes.' -ForegroundColor Yellow
 
