@@ -1,0 +1,41 @@
+"""Explainable, non-executing PowerShell risk checks for SentinelPS."""
+from dataclasses import asdict, dataclass
+import re
+
+
+@dataclass(frozen=True)
+class Finding:
+    score: int
+    verdict: str
+    category: str
+    technique: str
+    mitre: str
+    details: str
+    indicators: list[str]
+
+
+RULES = [
+    (re.compile(r"\bvssadmin(?:\.exe)?\b.*\bdelete\s+shadows\b|\bwmic\b.*shadowcopy.*delete", re.I), 98, "RECOVERY INHIBITION", "Shadow copy deletion", "T1490", "Potential attempt to inhibit recovery by deleting shadow copies.", "shadow-copy deletion"),
+    (re.compile(r"\bwevtutil(?:\.exe)?\b.*\b(cl|clear-log)\b|\bclear-eventlog\b", re.I), 94, "DEFENSE EVASION", "Clear Windows event logs", "T1070.001", "Potential event-log clearing that may remove forensic evidence.", "event-log clearing"),
+    (re.compile(r"\b(downloadstring|downloadfile|invoke-webrequest|start-bitstransfer)\b|net\.webclient", re.I), 68, "REMOTE CONTENT RETRIEVAL", "Ingress tool transfer", "T1105", "Remote content retrieval can be legitimate; inspect destination and execution context.", "remote content retrieval"),
+    (re.compile(r"-encodedcommand|(?:^|\s)-enc(?:\s|$)|executionpolicy\s+bypass", re.I), 72, "OBFUSCATION / POLICY BYPASS", "Obfuscated files or information", "T1027", "Encoded or policy-bypass arguments merit review but are not proof of malware.", "encoded or bypass argument"),
+    (re.compile(r"\b(start-process|invoke-expression|\biex\b)\b", re.I), 55, "DYNAMIC EXECUTION", "Command and scripting interpreter", "T1059.001", "Dynamic execution can hide intent; review the full command chain.", "dynamic execution"),
+    (re.compile(r"\b(remove-item|del|erase)\b.*(?:-recurse|\\windows\\|\\system32\\)", re.I), 75, "DESTRUCTIVE FILE OPERATION", "Potential file deletion", "Review required", "Recursive deletion or deletion of a sensitive path needs investigation.", "recursive or sensitive-path deletion"),
+    (re.compile(r"-windowstyle\s+hidden|(?:^|\s)-w\s+hidden", re.I), 60, "SUSPICIOUS EXECUTION", "Hidden PowerShell window", "Review required", "Hidden execution is suspicious in some contexts, but also has legitimate uses.", "hidden window"),
+]
+
+
+def analyze_command(command: str) -> dict:
+    """Score text only. Never invokes PowerShell or executes the supplied command."""
+    text = (command or "").strip()
+    if not text:
+        return asdict(Finding(0, "BENIGN", "EMPTY INPUT", "No command supplied", "—", "No command text was supplied for analysis.", []))
+    matches = [rule for rule in RULES if rule[0].search(text)]
+    if not matches:
+        return asdict(Finding(5, "BENIGN", "LOW-RISK / UNMATCHED", "No mapped technique", "—", "No configured rule matched. This is not proof that the command is safe.", []))
+    strongest = max(matches, key=lambda item: item[1])
+    indicators = list(dict.fromkeys(item[6] for item in matches))
+    score = max(item[1] for item in matches)
+    verdict = "CRITICAL" if score >= 90 else "HIGH" if score >= 60 else "BENIGN"
+    details = " ".join(dict.fromkeys(item[5] for item in matches))
+    return asdict(Finding(score, verdict, strongest[2], strongest[3], strongest[4], details, indicators))

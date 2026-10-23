@@ -1,48 +1,68 @@
 # SentinelPS — PowerShell Threat Detection Lab
 
-A React + TypeScript dashboard for exploring PowerShell threat-pattern detection. The interface includes a local command evaluator, example commands, risk findings, session telemetry, a reference pipeline architecture, and a rule transparency page.
+SentinelPS is a defensive learning project for explainable PowerShell risk analysis. The existing React + TypeScript SOC dashboard is being extended with a **local endpoint telemetry MVP**.
 
-## Requirements
+## Current capabilities on this branch
 
-- Node.js compatible with the versions required by Vite in `package.json`
-- npm
+- Responsive SOC-style dashboard with command-pattern analysis, explanations, risk scores and selected MITRE ATT&CK references.
+- Optional FastAPI backend with bearer-token-protected analysis, event-ingestion, persisted event listing and summary endpoints.
+- SQLite event storage with duplicate event-ID protection.
+- Read-only Windows PowerShell collector for existing PowerShell Operational Event ID 4104 records.
+- Metadata-only file-change monitor with a simple mass-change triage heuristic for an explicitly selected lab folder.
+- Optional scikit-learn text baseline with a reproducible training/evaluation script and a clearly labeled synthetic dataset.
+- Unified incident timeline with JSON evidence export; demo sample rows and Windows event records are labeled separately.
+- Unit tests for the detector and basic API authorization/analysis behavior.
+- Explicit UI warning that analyzed commands are never executed and that response is not automatic.
 
-## Run locally
+## Quick start: dashboard
 
-Open a terminal in the `SOC-Dashboard` directory:
+Requirements: Node.js and npm.
 
-```bash
+```powershell
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite.
+Use the Vite local URL shown in the terminal.
+
+## Quick start: local API
+
+Open a second PowerShell terminal at the repository root:
+
+```powershell
+cd backend
+py -m venv .venv
+.\\.venv\\Scripts\\Activate.ps1
+python -m pip install -r requirements.txt
+$env:SENTINELPS_API_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Keep the API terminal open. Visit `http://127.0.0.1:8000/health`. In the dashboard's **Connect real endpoint telemetry** panel, enter `http://127.0.0.1:8000` and the same token, then choose **Connect & load events**.
+
+## Windows event collection
+
+For detailed setup, authorization requirements, Event ID 4104 policy considerations, file metadata monitoring and ML baseline training, see [docs/REAL-WORKING-MVP.md](docs/REAL-WORKING-MVP.md).
+
+The collector reads existing logs only. It does not execute suspicious commands, kill processes, quarantine files, or modify the operating system.
 
 ## Validate
 
-```bash
+Frontend:
+
+```powershell
 npm run lint
 npm run build
 ```
 
-## What is implemented
+Backend, from the `backend` directory after activating the virtual environment:
 
-- Responsive SOC-style dashboard UI
-- Local, explainable heuristic checks for a small set of PowerShell command patterns
-- Sample benign and suspicious test cases
-- Risk scores, category explanations, and selected MITRE ATT&CK references
-- Session-only telemetry with verdict filters and clear-log action
-- Simulated response status, architecture overview, and rule analytics
+```powershell
+python -m pytest -q
+```
 
-## Important limitations
+## Honest scope and limitations
 
-This is a **demonstration**, not a production endpoint security product. The evaluator uses hand-written rules and fixed illustrative scores. It does not load a trained machine-learning model, connect to a Python inference API, collect endpoint telemetry, execute submitted commands, terminate processes, or call a real SOAR service. The sample telemetry is illustrative. A low-risk result is not proof that a command is safe.
+This is an educational prototype, not a production EDR or complete ransomware prevention system. Rule scores are explainable heuristics. The optional ML baseline uses a tiny synthetic dataset and is not validated; its confidence is not calibrated. File-change thresholds are triage signals, not proof of ransomware. Event ID 4104 collection requires PowerShell Script Block Logging and does not observe all endpoint behavior. A low-risk result is not proof of safety.
 
-Before production use, add a separately tested backend/model, validated training and evaluation data, authenticated API access, real event ingestion, secure audit storage, analyst approval controls, and a thoroughly tested response integration. Do not connect automated containment to production endpoints without careful safety review.
-
-## Project layout
-
-- `src/App.tsx` — dashboard UI and local heuristic logic
-- `src/App.css` — responsive dashboard styling
-- `src/index.css` — global styles
-- `src/main.tsx` — React entry point
+No automatic containment is implemented. Do not connect unreviewed automated response to real endpoints. Before production use, the project would need broader data collection, a rigorously evaluated model, stronger key management, deployment hardening, event retention/privacy controls, and extensive Windows integration tests.
