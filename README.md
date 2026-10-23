@@ -34,7 +34,7 @@ cd backend
 py -m venv .venv
 .\\.venv\\Scripts\\Activate.ps1
 python -m pip install -r requirements.txt
-$env:SENTINELPS_API_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+$env:SCATTERAI_API_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
