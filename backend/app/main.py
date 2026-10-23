@@ -50,6 +50,20 @@ def connect_db() -> sqlite3.Connection:
         indicators_json TEXT NOT NULL,
         received_at TEXT NOT NULL
     )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS behavior_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source_event_id TEXT NOT NULL UNIQUE,
+        timestamp TEXT NOT NULL,
+        computer TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        path TEXT NOT NULL,
+        extension TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        score INTEGER NOT NULL,
+        verdict TEXT NOT NULL,
+        explanation TEXT NOT NULL,
+        received_at TEXT NOT NULL
+    )""")
     conn.commit()
     return conn
 
@@ -77,6 +91,16 @@ class EndpointEvent(BaseModel):
 
 class EventBatch(BaseModel):
     events: list[EndpointEvent] = Field(max_length=500)
+
+
+class FileBehaviorEvent(BaseModel):
+    source_event_id: str = Field(min_length=1, max_length=300)
+    timestamp: str = Field(min_length=1, max_length=100)
+    computer: str = Field(min_length=1, max_length=255)
+    event_type: str = Field(pattern="^(created|changed|deleted|renamed)$")
+    path: str = Field(min_length=1, max_length=2048)
+    extension: str = Field(default="", max_length=30)
+    size_bytes: int = Field(default=0, ge=0)
 
 
 @app.get("/health")
@@ -120,6 +144,55 @@ def list_events(limit: Annotated[int, Query(ge=1, le=500)] = 100, _: None = Depe
         item["indicators"] = json.loads(item.pop("indicators_json"))
         events.append(item)
     return {"count": len(events), "events": events}
+
+
+@app.post("/api/behavior/events")
+def ingest_file_behavior(payload: FileBehaviorEvent, _: None = Depends(require_token)) -> dict:
+    now = datetime.now(timezone.utc)
+    received_at = now.isoformat()
+    extension = payload.extension.lower()
+    score, verdict = 25, "BENIGN"
+    explanation = "Single file-system metadata event; retained for timeline context."
+    with connect_db() as conn:
+        cursor = conn.execute(
+            """INSERT OR IGNORE INTO behavior_events
+            (source_event_id,timestamp,computer,event_type,path,extension,size_bytes,score,verdict,explanation,received_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+            (payload.source_event_id, payload.timestamp, payload.computer, payload.event_type, payload.path,
+             extension, payload.size_bytes, score, verdict, explanation, received_at),
+        )
+        if cursor.rowcount == 0:
+            return {"inserted": False, "duplicate": True, "command_executed": False}
+        cutoff = (now - __import__("datetime").timedelta(seconds=60)).isoformat()
+        recent = conn.execute(
+            "SELECT COUNT(*) AS total, SUM(CASE WHEN lower(extension) IN ('.locked','.encrypted','.crypt','.crypto','.ryk','.enc') THEN 1 ELSE 0 END) AS risky FROM behavior_events WHERE computer=? AND received_at >= ?",
+            (payload.computer, cutoff),
+        ).fetchone()
+        total = int(recent["total"] or 0)
+        risky = int(recent["risky"] or 0)
+        if total >= 20 or risky >= 8:
+            score = 92 if risky >= 8 else 85
+            verdict = "CRITICAL" if risky >= 8 else "HIGH"
+            explanation = f"Mass-change heuristic: {total} file events in 60 seconds; {risky} with a suspicious extension. Investigate; this is not proof of ransomware."
+            conn.execute("UPDATE behavior_events SET score=?, verdict=?, explanation=? WHERE source_event_id=?", (score, verdict, explanation, payload.source_event_id))
+    return {"inserted": True, "duplicate": False, "score": score, "verdict": verdict, "explanation": explanation, "window_events": total, "suspicious_extensions": risky, "command_executed": False}
+
+
+@app.get("/api/behavior/events")
+def list_file_behavior(limit: Annotated[int, Query(ge=1, le=500)] = 100, _: None = Depends(require_token)) -> dict:
+    with connect_db() as conn:
+        rows = conn.execute("SELECT * FROM behavior_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    return {"count": len(rows), "events": [dict(row) for row in rows]}
+
+
+@app.get("/api/incidents")
+def incident_timeline(limit: Annotated[int, Query(ge=1, le=500)] = 100, _: None = Depends(require_token)) -> dict:
+    with connect_db() as conn:
+        powershell = conn.execute("SELECT id, timestamp, computer, 'powershell' AS source, verdict, score, details AS explanation, command_text AS evidence FROM endpoint_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        files = conn.execute("SELECT id, timestamp, computer, 'file-behavior' AS source, verdict, score, explanation, path AS evidence FROM behavior_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    items = [dict(row) for row in list(powershell) + list(files)]
+    items.sort(key=lambda item: item["timestamp"], reverse=True)
+    return {"count": min(len(items), limit), "incidents": items[:limit]}
 
 
 @app.get("/api/summary")
