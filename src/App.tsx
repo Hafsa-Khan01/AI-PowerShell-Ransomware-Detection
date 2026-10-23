@@ -105,7 +105,7 @@ function App() {
   const [result, setResult] = useState<Finding>(() => analyzeCommand(presets[0].command))
   const [logs, setLogs] = useState<LogEntry[]>(initialLogs)
   const [filter, setFilter] = useState<'ALL' | Verdict>('ALL')
-  const [autoContainment, setAutoContainment] = useState(true)
+  const [autoContainment, setAutoContainment] = useState(false)
   const [notice, setNotice] = useState('Demo mode · no operating-system processes are modified')
   const [apiBase, setApiBase] = useState('http://127.0.0.1:8000')
   const [apiToken, setApiToken] = useState('')
@@ -322,7 +322,7 @@ function App() {
               <section className="panel response-panel">
                 <PanelHeader eyebrow="03 / RESPONSE" title="SOAR response simulation" meta="MANUAL CONTROL" />
                 <div className="panel-body">
-                  <div className="response-setting"><div><strong>Auto-containment mode</strong><small>Record a simulated block for flagged commands</small></div><button role="switch" aria-checked={autoContainment} className={`switch ${autoContainment ? 'on' : ''}`} onClick={() => setAutoContainment((enabled) => !enabled)}><i /></button></div>
+                  <div className="response-setting"><div><strong>Auto-containment mode</strong><small>Demo-only response simulation; real alerts always require analyst approval</small></div><button role="switch" aria-checked={autoContainment} className={`switch ${autoContainment ? 'on' : ''}`} onClick={() => setAutoContainment((enabled) => !enabled)}><i /></button></div>
                   <div className="response-state"><span className={result.verdict === 'BENIGN' ? 'state-green' : 'state-red'}>{result.verdict === 'BENIGN' ? '●' : '▲'}</span><div><strong>{result.verdict === 'BENIGN' ? 'No rule triggered' : autoContainment ? 'Simulated containment' : 'Analyst review required'}</strong><small>{result.verdict === 'BENIGN' ? 'Continue monitoring in a real environment.' : 'No command is executed or terminated by this dashboard.'}</small></div></div>
                   <div className="notice-line">{notice}</div>
                 </div>
