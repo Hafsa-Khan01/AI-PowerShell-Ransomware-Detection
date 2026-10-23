@@ -113,6 +113,9 @@ function App() {
   const [apiBusy, setApiBusy] = useState(false)
   const [apiSummary, setApiSummary] = useState<{total:number;critical:number;high:number;benign:number} | null>(null)
   const [incidents, setIncidents] = useState<Incident[]>([])
+  const [mlCommand, setMlCommand] = useState('Get-Service')
+  const [mlStatus, setMlStatus] = useState('Train the optional baseline model on the backend to enable ML analysis.')
+  const [mlBusy, setMlBusy] = useState(false)
 
   const counts = useMemo(() => ({
     total: logs.length,
@@ -181,6 +184,7 @@ function App() {
         mitre: event.mitre,
         action: event.verdict === 'BENIGN' ? 'MONITOR ONLY' : 'ALERT · REVIEW',
         details: event.details,
+        source: 'WINDOWS EVENT LOG',
       }))
       setLogs(liveLogs)
       setApiStatus(`Connected · ${liveLogs.length} persisted endpoint events loaded`)
@@ -190,6 +194,25 @@ function App() {
     } finally {
       setApiBusy(false)
     }
+  }
+
+  const runMlAnalysis = async () => {
+    const base = apiBase.trim().replace(/\/$/, '')
+    if (!apiToken.trim()) { setMlStatus('Connect the local API with a bearer token first.'); return }
+    setMlBusy(true)
+    setMlStatus('Running optional ML baseline…')
+    try {
+      const response = await fetch(base + '/api/ml/analyze', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + apiToken.trim(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ command: mlCommand }),
+      })
+      const payload = await response.json()
+      if (!response.ok) throw new Error(payload.detail || 'ML request failed')
+      setMlStatus('Prediction: ' + payload.prediction + ' · confidence ' + payload.model_confidence + '. ' + payload.warning)
+    } catch (error) {
+      setMlStatus(error instanceof Error ? error.message : 'ML analysis failed')
+    } finally { setMlBusy(false) }
   }
 
   const filteredLogs = logs.filter((log) => filter === 'ALL' || log.verdict === filter)
@@ -312,7 +335,7 @@ function App() {
           <section className="panel">
             <PanelHeader eyebrow="LIVE SESSION / EVENTS" title="Telemetry & response log" meta={`${filteredLogs.length} EVENTS`} />
             <div className="table-tools"><div className="filter-group">{(['ALL', 'CRITICAL', 'HIGH', 'BENIGN'] as const).map((value) => <button key={value} onClick={() => setFilter(value)} className={`filter-btn ${filter === value ? 'selected' : ''}`}>{value}</button>)}</div><button className="secondary-btn" onClick={() => { setLogs([]); setNotice('Telemetry cleared for this browser session.') }}>Clear session log</button></div>
-            <div className="table-wrap"><table><thead><tr><th>EVENT / TIME</th><th>COMMAND</th><th>RISK</th><th>MITRE ID</th><th>RESPONSE</th></tr></thead><tbody>{filteredLogs.map((log) => <tr key={log.id}><td><strong className="log-id">{log.id}</strong><small className="table-sub">{log.timestamp}</small></td><td><code className="command-cell">{log.command}</code><small className="table-sub">{log.user} · PID {log.pid}</small></td><td><span className={`risk-badge ${log.verdict.toLowerCase()}`}>{log.verdict} · {log.score}</span></td><td><code>{log.mitre}</code></td><td><span className={log.verdict === 'BENIGN' ? 'action-safe' : 'action-block'}>{log.action}</span><small className="table-sub">{log.details}</small></td></tr>)}</tbody></table>{filteredLogs.length === 0 && <div className="empty-state">No events match this filter.</div>}</div>
+            <div className="table-wrap"><table><thead><tr><th>EVENT / TIME</th><th>SOURCE</th><th>COMMAND</th><th>RISK</th><th>MITRE ID</th><th>RESPONSE</th></tr></thead><tbody>{filteredLogs.map((log) => <tr key={log.id}><td><strong className="log-id">{log.id}</strong><small className="table-sub">{log.timestamp}</small></td><td><span className={log.source === 'WINDOWS EVENT LOG' ? 'source-badge source-live' : 'source-badge source-demo'}>{log.source ?? 'DEMO SAMPLE'}</span></td><td><code className="command-cell">{log.command}</code><small className="table-sub">{log.user} · PID {log.pid}</small></td><td><span className={`risk-badge ${log.verdict.toLowerCase()}`}>{log.verdict} · {log.score}</span></td><td><code>{log.mitre}</code></td><td><span className={log.verdict === 'BENIGN' ? 'action-safe' : 'action-block'}>{log.action}</span><small className="table-sub">{log.details}</small></td></tr>)}</tbody></table>{filteredLogs.length === 0 && <div className="empty-state">No events match this filter.</div>}</div>
           </section>
         )}
 
@@ -355,6 +378,11 @@ function App() {
           <div className="analytics-grid">
             <section className="panel"><PanelHeader eyebrow="RULE COVERAGE" title="Detection categories" meta="CURRENT DEMO RULES" /><div className="panel-body bars">
               {[['Recovery inhibition', 'T1490', 98], ['Event log clearing', 'T1070.001', 96], ['Remote content retrieval', 'T1105', 87], ['Encoded / bypass args', 'T1027', 82], ['Hidden execution', 'Review', 65]].map(([name, technique, score]) => <div className="bar-item" key={String(name)}><div><strong>{name}</strong><span>{technique}</span></div><div className="bar-track"><i style={{ width: `${Number(score)}%` }} /></div><small>{score}/100 example score</small></div>)}
+            </div></section>
+            <section className="panel"><PanelHeader eyebrow="ML BASELINE" title="Optional model inference" meta="SYNTHETIC DATASET" /><div className="panel-body ml-baseline">
+              <label>PowerShell text for ML analysis<textarea rows={3} value={mlCommand} onChange={(event) => setMlCommand(event.target.value)} /></label>
+              <button className="secondary-btn" onClick={runMlAnalysis} disabled={mlBusy}>{mlBusy ? 'Analyzing…' : 'Run ML baseline'}</button>
+              <p>{mlStatus}</p>
             </div></section>
             <section className="panel"><PanelHeader eyebrow="MODEL TRANSPARENCY" title="What this prototype does" meta="READ BEFORE DEPLOYMENT" /><div className="panel-body checklist">
               <div><span className="check yes">✓</span><p><strong>Explainable pattern matching</strong><small>Local rules look for a small set of suspicious command patterns.</small></p></div>
