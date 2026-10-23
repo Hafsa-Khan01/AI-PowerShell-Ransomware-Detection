@@ -6,8 +6,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$token = $env:SENTINELPS_API_TOKEN
-if ([string]::IsNullOrWhiteSpace($token)) { throw 'Set SENTINELPS_API_TOKEN to the same token as the local API.' }
+$token = $env:SCATTERAI_API_TOKEN
+if ([string]::IsNullOrWhiteSpace($token)) { $token = $env:SENTINELPS_API_TOKEN }
+if ([string]::IsNullOrWhiteSpace($token)) { throw 'Set SCATTERAI_API_TOKEN to the same token as the local API (legacy SENTINELPS_API_TOKEN is also accepted).' }
 if (-not (Test-Path -LiteralPath $MonitorPath -PathType Container)) { throw 'MonitorPath must be an existing directory you are authorized to monitor.' }
 
 $root = (Resolve-Path -LiteralPath $MonitorPath).Path
@@ -59,7 +60,7 @@ $renamed = Register-ObjectEvent -InputObject $watcher -EventName Renamed -Action
 }
 $watcher.EnableRaisingEvents = $true
 
-Write-Host "SentinelPS metadata-only file behavior monitor" -ForegroundColor Cyan
+Write-Host "SCATTER AI metadata-only file behavior monitor" -ForegroundColor Cyan
 Write-Host "Monitoring authorized folder: $root"
 Write-Host "API: $ApiBase"
 Write-Host "Press Ctrl+C to stop. No file contents are read and no files are modified." -ForegroundColor Yellow

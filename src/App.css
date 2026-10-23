@@ -103,3 +103,166 @@ a{color:#d19aff}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
+
+
+/* SCATTER AI visual refresh — presentation-only overrides; existing workflows retained */
+:root{
+  color:#f5edf5;
+  --bg:#080609;
+  --panel:#140d16;
+  --panel2:#0e0912;
+  --line:#392033;
+  --muted:#aa93ad;
+  --cyan:#bd7bff;
+  --red:#e34868;
+  --amber:#e6ad68;
+  --green:#73d6b0;
+}
+body{
+  background:
+    radial-gradient(ellipse at 12% 0%,#4c102b55 0,transparent 38%),
+    radial-gradient(ellipse at 90% 10%,#54217a30 0,transparent 34%),
+    linear-gradient(180deg,#080609 0%,#0c0710 48%,#080609 100%);
+}
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  opacity:.22;
+  background:
+    linear-gradient(transparent 0%,#b86bff08 50%,transparent 100%),
+    repeating-linear-gradient(0deg,#ffffff06 0px,#ffffff06 1px,transparent 1px,transparent 5px);
+  animation:scatter-ambient 18s ease-in-out infinite alternate;
+}
+body::after{
+  content:"";
+  position:fixed;
+  z-index:0;
+  inset:-25%;
+  pointer-events:none;
+  background:radial-gradient(ellipse at 50% 45%,#5c12301a 0%,transparent 54%);
+  animation:scatter-drift 24s ease-in-out infinite alternate;
+}
+.app-shell{position:relative;z-index:1}
+.topbar{
+  background:#09060bee;
+  border-bottom-color:#51223b;
+  box-shadow:0 8px 30px #00000030;
+}
+.brand-mark{
+  border-color:#853454;
+  color:#e9b2ff;
+  background:linear-gradient(145deg,#471326,#24102f);
+  box-shadow:0 0 24px #b86bff22,inset 0 0 16px #8b143722;
+}
+.brand-title span{color:#c58aff}
+.brand-subtitle{color:#a78cac}
+.demo-pill{
+  border-color:#6d2945;
+  background:#210b17;
+  color:#ffb4c4;
+}
+.demo-pill i,.status-dot,.footer i{background:#e85b7a;box-shadow:0 0 9px #e3486870}
+.eyebrow,.panel-eyebrow{color:#c58aff}
+.eyebrow-line{background:#c58aff}
+h1 span{color:#d59bff}
+.status-card{border-color:#51263f;background:#150b17}
+.status-card strong{color:#e9c5f4}
+.metric-card{
+  border-color:#3b2238;
+  background:linear-gradient(140deg,#1a101c,#100a13);
+  box-shadow:inset 0 1px #ffffff06;
+}
+.metric-icon.cyan{color:#d09aff;background:#2a1737}
+.metric-icon.red{color:#ff8da6;background:#3b1225}
+.metric-icon.amber{color:#f0c18c;background:#322116}
+.metric-icon.green{color:#83e4bd;background:#123027}
+.tabs{border-bottom-color:#392033}
+.tab:hover{background:#211126}
+.tab.active{
+  color:#d1a0ff;
+  border-bottom-color:#b86bff;
+  background:linear-gradient(0deg,#6e2c8440,transparent);
+}
+.panel{
+  border-color:#392033;
+  background:linear-gradient(145deg,#170f1b,#0e0912);
+  box-shadow:0 12px 34px #00000025;
+}
+.panel-header{border-bottom-color:#392033;background:#1a101e}
+.panel-eyebrow{color:#ad8db7}
+.panel-meta{border-color:#4a2a49;color:#ad93b4;background:#110a14}
+.terminal-input{border-color:#49213e;background:#0b0710}
+.terminal-top{background:#1b101f;border-bottom-color:#3c203e}
+.prompt{color:#cf9aff}
+.input-wrap textarea{color:#e6caff}
+.primary-btn{
+  border-color:#8e3c69;
+  background:linear-gradient(135deg,#4a122c,#311340);
+  color:#f2c5ff;
+}
+.primary-btn:hover{background:linear-gradient(135deg,#641a3b,#48205c);box-shadow:0 0 22px #b86bff22}
+.preset:hover{background:#211126;border-color:#4d2853}
+.preset-icon.threat{background:#3a1427;color:#ff829d}
+.preset-icon.safe{background:#123027;color:#83e4bd}
+.verdict-card{border-color:#3c2c4b;background:linear-gradient(140deg,#21122b,#15101c)}
+.verdict-card.critical{border-color:#7d2947;background:linear-gradient(140deg,#351120,#1b0d19)}
+.verdict-card.high{border-color:#67502b;background:linear-gradient(140deg,#2b2119,#17101b)}
+.verdict-icon{background:#15362e;color:#83e4bd}
+.critical .verdict-icon{background:#55182d;color:#ff8da6}
+.high .verdict-icon{background:#4c351c;color:#f0c18c}
+.verdict-label{color:#83e4bd}
+.critical .verdict-label{color:#ff8da6}
+.high .verdict-label{color:#f0c18c}
+.score-track,.bar-track{background:#38243c}
+.score-track i{background:#83e4bd}
+.critical .score-track i{background:#e34868}
+.high .score-track i{background:#e6ad68}
+.detail-row{border-bottom-color:#342036}
+.detail-row .mono{color:#d0a0ff}
+.disclaimer{background:#21152b;color:#c4a9d5}
+.disclaimer span{color:#d0a0ff}
+.switch.on{background:#4c1a3a;border-color:#a04d83}
+.switch.on i{background:#d0a0ff}
+.response-state{border-top-color:#392033}
+.notice-line{background:#100913;color:#aa91b4}
+.filter-btn.selected{background:#2b1532;color:#d2a0ff;border-color:#60316b}
+.secondary-btn{background:#1a101f;border-color:#492b4a;color:#c7b0ce}
+.secondary-btn:hover{border-color:#8a56a0;color:#fff}
+th{background:#110a14;border-bottom-color:#432440}
+td{border-bottom-color:#302035}
+tbody tr:hover{background:#1a101e}
+.command-cell{color:#e0b5ff}
+.risk-badge.critical{color:#ff8da6;background:#3a1427;border-color:#7d2947}
+.risk-badge.high{color:#f0c18c;background:#332315;border-color:#67502b}
+.risk-badge.benign{color:#83e4bd;background:#123027;border-color:#285346}
+.stage-card{border-color:#3c2340;background:linear-gradient(150deg,#1a101f,#100a14)}
+.stage-icon{background:#2a1737;color:#d0a0ff}
+.stage-tags span{color:#d3b8e5;background:#21142a;border-color:#432748}
+.architecture-note{border-color:#63442d;background:#21170f}
+.architecture-note strong{color:#f0c18c}
+.architecture-note p{color:#c9b39a}
+.bar-track i{background:linear-gradient(90deg,#8b1437,#b86bff)}
+.api-fields input{border-color:#49213e;background:#0b0710;color:#f0e4f5}
+.api-fields input:focus{outline-color:#c58aff}
+.api-status-dot{background:#e6ad68}
+.api-status-dot.connected{background:#73d6b0;box-shadow:0 0 9px #73d6b080}
+.api-summary span{border-color:#3b2238;background:#110a14;color:#bca7c5}
+.api-summary b{color:#f5eafa}
+.source-demo{color:#f0c18c;background:#2b1c14;border-color:#63442d}
+.source-live{color:#83e4bd;background:#123027;border-color:#285346}
+.source-file{color:#d0a0ff;background:#21142a;border-color:#60316b}
+.footer{color:#927a99}
+@keyframes scatter-ambient{
+  from{opacity:.13;transform:translateY(-.4%)}
+  to{opacity:.28;transform:translateY(.4%)}
+}
+@keyframes scatter-drift{
+  from{transform:translate3d(-1.5%,0,0) scale(1)}
+  to{transform:translate3d(1.5%,1%,0) scale(1.04)}
+}
+@media(prefers-reduced-motion:reduce){
+  body::before,body::after{animation:none!important}
+}

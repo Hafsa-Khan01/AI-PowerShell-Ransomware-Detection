@@ -1,4 +1,4 @@
-# SentinelPS: local endpoint telemetry and behavior MVP
+# SCATTER AI: local endpoint telemetry and behavior MVP
 
 This feature branch adds a defensive local telemetry path to the existing React dashboard: FastAPI, SQLite, PowerShell Script Block Logging collection, metadata-only file-change monitoring, a unified incident timeline, JSON report export, and an optional educational ML baseline.
 
@@ -20,7 +20,7 @@ cd backend
 py -m venv .venv
 .\\.venv\\Scripts\\Activate.ps1
 python -m pip install -r requirements.txt
-$env:SENTINELPS_API_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+$env:SCATTERAI_API_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ~~~
 
@@ -42,19 +42,19 @@ Open the Vite URL printed by the terminal. In the Connect real endpoint telemetr
 Enable PowerShell Script Block Logging only on an authorized test machine and in accordance with your organization's policy. Group Policy path: Computer Configuration → Administrative Templates → Windows Components → Windows PowerShell → Turn on PowerShell Script Block Logging. This can record sensitive script content; protect the resulting logs.
 
 ~~~powershell
-$env:SENTINELPS_API_TOKEN = '<same token as the API>'
-.\\scripts\\Collect-SentinelPS.ps1 -SinceMinutes 15
+$env:SCATTERAI_API_TOKEN = '<same token as the API>'
+.\\scripts\\Collect-ScatterAI.ps1 -SinceMinutes 15
 ~~~
 
 To poll periodically, add -Watch -PollSeconds 15. The collector only reads existing Event ID 4104 records from Microsoft-Windows-PowerShell/Operational; it does not create attack activity.
 
 ## 4. Monitor file-change metadata in a lab folder
 
-Create a dedicated empty test folder you own, for example C:\\SentinelPS-Lab. Start the API and set the same token in a new PowerShell terminal:
+Create a dedicated empty test folder you own, for example C:\\SCATTER-AI-Lab. Start the API and set the same token in a new PowerShell terminal:
 
 ~~~powershell
-$env:SENTINELPS_API_TOKEN = '<same token as the API>'
-.\\scripts\\Monitor-FileBehavior.ps1 -MonitorPath 'C:\\SentinelPS-Lab'
+$env:SCATTERAI_API_TOKEN = '<same token as the API>'
+.\\scripts\\Monitor-ScatterAIFileBehavior.ps1 -MonitorPath 'C:\\SCATTER-AI-Lab'
 ~~~
 
 This watches metadata under the selected folder recursively. Use only a lab folder with non-sensitive files. It reports path, extension, size and event type, not file contents. Stop with Ctrl+C. The heuristic may generate false positives or miss real attacks; do not use it as a replacement for endpoint security software.

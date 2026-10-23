@@ -1,10 +1,10 @@
-# SentinelPS — PowerShell Threat Detection Lab
+# SCATTER AI — AI Threat Intelligence Lab
 
-SentinelPS is a defensive learning project for explainable PowerShell risk analysis. The existing React + TypeScript SOC dashboard is being extended with a **local endpoint telemetry MVP**.
+SCATTER AI is a defensive learning project for explainable PowerShell risk analysis. The existing React + TypeScript SOC dashboard is being extended with a **local endpoint telemetry MVP**.
 
-## Current capabilities on this branch
+## Current capabilities
 
-- Responsive SOC-style dashboard with command-pattern analysis, explanations, risk scores and selected MITRE ATT&CK references.
+- Responsive futuristic SOC dashboard with maroon-red, black and violet styling with command-pattern analysis, explanations, risk scores and selected MITRE ATT&CK references.
 - Optional FastAPI backend with bearer-token-protected analysis, event-ingestion, persisted event listing and summary endpoints.
 - SQLite event storage with duplicate event-ID protection.
 - Read-only Windows PowerShell collector for existing PowerShell Operational Event ID 4104 records.
@@ -34,7 +34,7 @@ cd backend
 py -m venv .venv
 .\\.venv\\Scripts\\Activate.ps1
 python -m pip install -r requirements.txt
-$env:SENTINELPS_API_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+$env:SCATTERAI_API_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 

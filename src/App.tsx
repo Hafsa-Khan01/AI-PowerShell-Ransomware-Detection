@@ -223,8 +223,8 @@ function App() {
         <div className="brand">
           <div className="brand-mark"><span>✦</span></div>
           <div>
-            <div className="brand-title">Sentinel<span>PS</span></div>
-            <div className="brand-subtitle">POWERSHELL THREAT DETECTION LAB</div>
+            <div className="brand-title">SCATTER<span> AI</span></div>
+            <div className="brand-subtitle">AI THREAT INTELLIGENCE LAB</div>
           </div>
         </div>
         <div className="topbar-right">
@@ -237,7 +237,7 @@ function App() {
         <section className="page-heading">
           <div>
             <div className="eyebrow"><span className="eyebrow-line" /> SECURITY OPERATIONS CENTER</div>
-            <h1>PowerShell Threat <span>Detection Pipeline</span></h1>
+            <h1>Threat Intelligence <span>Command Center</span></h1>
             <p>Inspect command patterns, review risk signals, and explore a simulated response workflow.</p>
           </div>
           <div className="status-card"><span className="status-dot" /><div><strong>LOCAL ANALYSIS READY</strong><small>Rules evaluated in your browser</small></div></div>
@@ -358,12 +358,12 @@ function App() {
             <div className="table-tools">
               <p className="api-help">Windows PowerShell events and file-change metadata are ordered by timestamp. Demo fixtures are not shown as live incidents.</p>
               <button className="secondary-btn" onClick={() => {
-                const report = { generatedAt: new Date().toISOString(), source: 'SentinelPS local API', incidentCount: incidents.length, incidents }
+                const report = { generatedAt: new Date().toISOString(), source: 'SCATTER AI local API', incidentCount: incidents.length, incidents }
                 const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
                 const url = URL.createObjectURL(blob)
                 const link = document.createElement('a')
                 link.href = url
-                link.download = 'sentinelps-incident-report.json'
+                link.download = 'scatter-ai-incident-report.json'
                 link.click()
                 URL.revokeObjectURL(url)
               }} disabled={incidents.length === 0}>Export incident report (JSON)</button>
@@ -392,7 +392,7 @@ function App() {
             </div></section>
           </div>
         )}
-        <footer className="footer"><span>SentinelPS <b>·</b> PowerShell Detection Lab</span><span>LOCAL DEMO ONLY <i /> NO LIVE RESPONSE ACTIONS</span></footer>
+        <footer className="footer"><span>SCATTER AI <b>·</b> Threat Detection Lab</span><span>LOCAL DEMO ONLY <i /> NO LIVE RESPONSE ACTIONS</span></footer>
       </main>
     </div>
   )

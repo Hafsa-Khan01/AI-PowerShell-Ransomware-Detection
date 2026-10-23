@@ -1,4 +1,4 @@
-"""Explainable, non-executing PowerShell risk checks for SentinelPS."""
+"""Explainable, non-executing PowerShell risk checks for SCATTER AI."""
 from dataclasses import asdict, dataclass
 import re
 
