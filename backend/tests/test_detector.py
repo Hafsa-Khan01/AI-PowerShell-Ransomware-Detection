@@ -1,0 +1,36 @@
+from app.detector import analyze_command
+
+
+def test_shadow_copy_deletion_is_critical():
+    result = analyze_command("vssadmin.exe delete shadows /all /quiet")
+    assert result["verdict"] == "CRITICAL"
+    assert result["mitre"] == "T1490"
+    assert result["score"] >= 90
+
+
+def test_log_clearing_is_flagged():
+    result = analyze_command("wevtutil.exe cl Security")
+    assert result["verdict"] == "CRITICAL"
+    assert result["mitre"] == "T1070.001"
+
+
+def test_encoded_command_is_high_risk():
+    result = analyze_command("powershell.exe -EncodedCommand SQBFAFgA")
+    assert result["verdict"] == "HIGH"
+    assert result["mitre"] == "T1027"
+
+
+def test_common_read_only_command_is_not_flagged_by_current_rules():
+    result = analyze_command("Get-Service | Where-Object {$_.Status -eq 'Running'}")
+    assert result["verdict"] == "BENIGN"
+    assert "not proof" in result["details"]
+
+
+def test_empty_input_is_handled():
+    assert analyze_command(" ")["score"] == 0
+
+
+def test_multiple_signals_are_preserved():
+    result = analyze_command("powershell.exe -w hidden -EncodedCommand AAAA")
+    assert result["verdict"] == "HIGH"
+    assert len(result["indicators"]) >= 2
