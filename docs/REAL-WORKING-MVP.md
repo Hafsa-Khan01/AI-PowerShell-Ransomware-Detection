@@ -1,79 +1,103 @@
-# SentinelPS: real telemetry MVP (Windows)
+# SentinelPS: local endpoint telemetry and behavior MVP
 
-This branch adds a **local defensive telemetry path** to the existing React dashboard project: a FastAPI service, explainable detection rules, SQLite event storage, API authentication, tests, and a read-only PowerShell event-log collector.
+This feature branch adds a defensive local telemetry path to the existing React dashboard: FastAPI, SQLite, PowerShell Script Block Logging collection, metadata-only file-change monitoring, a unified incident timeline, JSON report export, and an optional educational ML baseline.
 
-## What becomes real
+## Honest feature status
 
-- The API analyzes submitted text without executing it.
-- The collector reads existing Windows PowerShell Operational Event ID 4104 records and sends them only to the local API URL you configure.
-- Findings are persisted in SQLite, deduplicated by computer + Windows record ID, and retrievable through authenticated endpoints.
-- /health checks whether the service is running; /api/summary and /api/events expose stored telemetry.
-
-## What this is not
-
-This is not a trained AI/ML classifier, an EDR agent, a ransomware file-system behavior detector, or an automatic containment system. It does not terminate processes, quarantine files, delete files, or execute collected commands. Rule scores are explainable heuristics, not calibrated probabilities. Event 4104 collection depends on PowerShell Script Block Logging being enabled and does not capture every possible activity.
+- PowerShell telemetry reads existing Event ID 4104 records when the authorized test system has Script Block Logging enabled.
+- File behavior telemetry observes file metadata under a folder you explicitly choose. It does not read file contents, encrypt/decrypt files, delete files, or stop processes.
+- Mass-change detection uses a simple threshold: 20 file events in 60 seconds or 8 events with selected suspicious extensions. This is a triage signal, not proof of ransomware.
+- ML baseline trains a character n-gram TF-IDF + logistic regression model on a small synthetic dataset. It is an educational pipeline demonstration, not a validated ransomware classifier.
+- Investigation provides a combined timeline and JSON evidence export.
+- Response is alert and analyst review only. No automatic process termination or quarantine is implemented.
 
 ## 1. Start the API (Windows PowerShell)
 
 From the repository root:
 
-```powershell
+~~~powershell
 cd backend
 py -m venv .venv
 .\\.venv\\Scripts\\Activate.ps1
 python -m pip install -r requirements.txt
 $env:SENTINELPS_API_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
 uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
+~~~
 
-Keep this terminal open. The API deliberately binds to loopback (127.0.0.1) rather than exposing an unauthenticated service to the network. Use a strong random token and do not share it in screenshots or commit it to Git.
+Keep this terminal open. The API binds to loopback only. Open http://127.0.0.1:8000/health. Protected endpoints require the same token in Authorization: Bearer token.
 
-Open http://127.0.0.1:8000/health. It should return status: ok. The API's OpenAPI docs are at http://127.0.0.1:8000/docs.
+## 2. Start the dashboard
 
-## 2. Enable event collection
+Open a second terminal at the repository root:
 
-On a test Windows machine you control, enable PowerShell Script Block Logging using your organization's approved policy or Windows Group Policy. Group Policy location: **Computer Configuration → Administrative Templates → Windows Components → Windows PowerShell → Turn on PowerShell Script Block Logging**. This setting can log sensitive command/script contents, so enable it only on an authorized test machine and handle logs as sensitive data.
+~~~powershell
+npm ci
+npm run dev
+~~~
 
-The collector only reads Event ID 4104 from Microsoft-Windows-PowerShell/Operational. Run PowerShell with permission to read that log:
+Open the Vite URL printed by the terminal. In the Connect real endpoint telemetry panel, enter http://127.0.0.1:8000 and the token from the API terminal, then choose Connect & load events. The dashboard distinguishes sample fixtures from Windows Event Log data. The Incident Timeline tab combines PowerShell records and file metadata events received by the API.
 
-```powershell
-$env:SENTINELPS_API_TOKEN = '<paste the same token used by the API>'
+## 3. Collect PowerShell events
+
+Enable PowerShell Script Block Logging only on an authorized test machine and in accordance with your organization's policy. Group Policy path: Computer Configuration → Administrative Templates → Windows Components → Windows PowerShell → Turn on PowerShell Script Block Logging. This can record sensitive script content; protect the resulting logs.
+
+~~~powershell
+$env:SENTINELPS_API_TOKEN = '<same token as the API>'
 .\\scripts\\Collect-SentinelPS.ps1 -SinceMinutes 15
-```
+~~~
 
-For periodic polling:
+To poll periodically, add -Watch -PollSeconds 15. The collector only reads existing Event ID 4104 records from Microsoft-Windows-PowerShell/Operational; it does not create attack activity.
 
-```powershell
-.\\scripts\\Collect-SentinelPS.ps1 -SinceMinutes 15 -Watch -PollSeconds 15
-```
+## 4. Monitor file-change metadata in a lab folder
 
-The collector may re-read older records; the API deduplicates records by source event ID. Event-log availability, policy and permissions vary by Windows edition and organization. This collector does not create test attacks or execute commands.
+Create a dedicated empty test folder you own, for example C:\\SentinelPS-Lab. Start the API and set the same token in a new PowerShell terminal:
 
-## 3. API endpoints
+~~~powershell
+$env:SENTINELPS_API_TOKEN = '<same token as the API>'
+.\\scripts\\Monitor-FileBehavior.ps1 -MonitorPath 'C:\\SentinelPS-Lab'
+~~~
 
-All endpoints except /health require Authorization: Bearer <SENTINELPS_API_TOKEN>.
+This watches metadata under the selected folder recursively. Use only a lab folder with non-sensitive files. It reports path, extension, size and event type, not file contents. Stop with Ctrl+C. The heuristic may generate false positives or miss real attacks; do not use it as a replacement for endpoint security software.
 
-- POST /api/analyze with JSON {"command":"Get-Service"} — analyze text only.
-- POST /api/events with {"events":[...]} — ingest a batch of Windows event records.
-- GET /api/events?limit=100 — list recent persisted findings.
-- GET /api/summary — aggregate stored verdict counts.
+## 5. Train and evaluate the educational ML baseline
 
-Example read-only API check:
+From the backend directory with the virtual environment active:
 
-```powershell
-$headers = @{ Authorization = "Bearer $env:SENTINELPS_API_TOKEN" }
-Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/summary' -Headers $headers
-```
+~~~powershell
+python -m ml.train_model
+~~~
 
-## 4. Run tests
+The script creates models/powershell_baseline.joblib and models/evaluation_report.json. The Analytics tab then offers optional ML analysis. Metrics on the small synthetic dataset are illustrative only. Before any real-world claim, use a representative labeled dataset, host/time-separated evaluation, false-positive analysis, calibration, and independent validation. Do not call the score calibrated confidence.
 
-From the backend directory with the virtual environment activated:
+## 6. API endpoints
 
-```powershell
+All except /health require a bearer token.
+
+- POST /api/analyze — explainable heuristic analysis of text only.
+- POST /api/ml/analyze — optional model inference after training.
+- POST /api/events — ingest Windows PowerShell events.
+- GET /api/events?limit=100 — persisted PowerShell events.
+- POST /api/behavior/events — ingest file metadata event.
+- GET /api/behavior/events?limit=100 — file metadata events.
+- GET /api/incidents?limit=100 — unified investigation timeline.
+- GET /api/summary — PowerShell event counts.
+
+## 7. Validation
+
+Frontend:
+
+~~~powershell
+npm run lint
+npm run build
+~~~
+
+Backend, run from the backend directory after installing requirements:
+
+~~~powershell
 $env:PYTHONPATH = (Get-Location).Path
 python -m pytest -q
-```
+~~~
 
-## Integration status
+## Safety and limitations
 
-This backend is a separate working service and does not yet replace the React UI's session-only sample telemetry. The current dashboard's response toggle remains a **simulation**. The next integration step is to add an explicit API connection state and render API-sourced events separately from demo fixtures; do not label demo samples as live endpoint telemetry.
+This is an educational prototype, not a production EDR or complete ransomware prevention system. It does not execute collected commands or perform automatic containment. Detection is based on simple heuristics and a tiny synthetic ML dataset; false positives and false negatives are expected. Event collection depends on Windows logging configuration, permissions and available event sources. Avoid sending sensitive logs to systems you do not control, and never expose the local API to a public network without a separate security review.
