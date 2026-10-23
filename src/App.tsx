@@ -13,7 +13,9 @@ type LogEntry = {
   mitre: string
   action: string
   details: string
+  source?: 'DEMO SAMPLE' | 'WINDOWS EVENT LOG'
 }
+type Incident = { id: number; timestamp: string; computer: string; source: string; verdict: string; score: number; explanation: string; evidence: string }
 type Finding = {
   score: number
   verdict: Verdict
@@ -110,6 +112,7 @@ function App() {
   const [apiStatus, setApiStatus] = useState('Not connected')
   const [apiBusy, setApiBusy] = useState(false)
   const [apiSummary, setApiSummary] = useState<{total:number;critical:number;high:number;benign:number} | null>(null)
+  const [incidents, setIncidents] = useState<Incident[]>([])
 
   const counts = useMemo(() => ({
     total: logs.length,
@@ -152,14 +155,17 @@ function App() {
       const health = await fetch(`${base}/health`)
       if (!health.ok) throw new Error('Health check failed')
       const headers = { Authorization: `Bearer ${apiToken.trim()}` }
-      const [summaryResponse, eventsResponse] = await Promise.all([
+      const [summaryResponse, eventsResponse, incidentsResponse] = await Promise.all([
         fetch(`${base}/api/summary`, { headers }),
         fetch(`${base}/api/events?limit=100`, { headers }),
+        fetch(`${base}/api/incidents?limit=100`, { headers }),
       ])
-      if (summaryResponse.status === 401 || eventsResponse.status === 401) throw new Error('Token rejected. Check the token used to start the API.')
-      if (!summaryResponse.ok || !eventsResponse.ok) throw new Error('API request failed')
+      if (summaryResponse.status === 401 || eventsResponse.status === 401 || incidentsResponse.status === 401) throw new Error('Token rejected. Check the token used to start the API.')
+      if (!summaryResponse.ok || !eventsResponse.ok || !incidentsResponse.ok) throw new Error('API request failed')
       const summary = await summaryResponse.json()
       const payload = await eventsResponse.json()
+      const incidentPayload = await incidentsResponse.json()
+      setIncidents(incidentPayload.incidents ?? [])
       setApiSummary(summary)
       const liveLogs: LogEntry[] = payload.events.map((event: {
         id:number; timestamp:string; computer:string; username:string; windows_event_id:number;
@@ -227,6 +233,7 @@ function App() {
             ['telemetry', '≋', 'Telemetry logs'],
             ['architecture', '◇', 'Pipeline architecture'],
             ['analytics', '▥', 'Rule analytics'],
+            ['incidents', '◷', 'Incident timeline'],
           ] as const).map(([key, icon, label]) => (
             <button key={key} className={`tab ${activeTab === key ? 'active' : ''}`} onClick={() => setActiveTab(key)}>
               <span>{icon}</span>{label}
@@ -319,6 +326,28 @@ function App() {
               <Stage number="04" icon="⛨" title="Response & audit" description="Send alerts to a reviewed SOAR workflow, log the decision, and preserve evidence." tags={['Analyst approval', 'Audit trail']} />
             </div>
             <div className="architecture-note"><strong>Current project status</strong><p>Stages are represented as a dashboard demo. This ZIP does not include an integrated Python inference API, trained model artifact, endpoint sensor, or real SOAR connector.</p></div>
+          </section>
+        )}
+
+        {activeTab === 'incidents' && (
+          <section className="panel">
+            <PanelHeader eyebrow="INVESTIGATION / EVIDENCE" title="Unified incident timeline" meta={String(incidents.length) + " EVENTS"} />
+            <div className="table-tools">
+              <p className="api-help">Windows PowerShell events and file-change metadata are ordered by timestamp. Demo fixtures are not shown as live incidents.</p>
+              <button className="secondary-btn" onClick={() => {
+                const report = { generatedAt: new Date().toISOString(), source: 'SentinelPS local API', incidentCount: incidents.length, incidents }
+                const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
+                const url = URL.createObjectURL(blob)
+                const link = document.createElement('a')
+                link.href = url
+                link.download = 'sentinelps-incident-report.json'
+                link.click()
+                URL.revokeObjectURL(url)
+              }} disabled={incidents.length === 0}>Export incident report (JSON)</button>
+            </div>
+            <div className="table-wrap"><table><thead><tr><th>TIME</th><th>SOURCE</th><th>HOST</th><th>SEVERITY</th><th>EVIDENCE</th><th>EXPLANATION</th></tr></thead><tbody>
+              {incidents.map((incident, index) => <tr key={index}><td>{incident.timestamp}</td><td>{incident.source === 'powershell' ? 'WINDOWS EVENT LOG' : 'FILE METADATA'}</td><td>{incident.computer}</td><td><span className={'risk-badge ' + incident.verdict.toLowerCase()}>{incident.verdict} · {incident.score}</span></td><td><code className="command-cell">{incident.evidence}</code></td><td>{incident.explanation}</td></tr>)}
+            </tbody></table>{incidents.length === 0 && <div className="empty-state">No API incidents loaded. Start the local backend and connect above.</div>}</div>
           </section>
         )}
 
