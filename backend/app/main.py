@@ -16,8 +16,8 @@ from pydantic import BaseModel, Field
 from .detector import analyze_command
 
 BASE_DIR = Path(__file__).resolve().parents[1]
-DB_PATH = Path(os.getenv("SENTINELPS_DB_PATH", str(BASE_DIR / "data" / "sentinelps.db"))).resolve()
-API_TOKEN = os.getenv("SENTINELPS_API_TOKEN", "")
+DB_PATH = Path(os.getenv("SCATTERAI_DB_PATH", os.getenv("SENTINELPS_DB_PATH", str(BASE_DIR / "data" / "sentinelps.db")))).resolve()
+API_TOKEN = os.getenv("SCATTERAI_API_TOKEN", os.getenv("SENTINELPS_API_TOKEN", ""))
 MODEL_PATH = BASE_DIR / "models" / "powershell_baseline.joblib"
 
 app = FastAPI(title="SCATTER AI Local Telemetry API", version="0.2.0", description="Local defensive PowerShell telemetry and explainable detection. Does not execute or block commands.")
@@ -71,7 +71,7 @@ def connect_db() -> sqlite3.Connection:
 
 def require_token(authorization: Annotated[str | None, Header()] = None) -> None:
     if not API_TOKEN:
-        raise HTTPException(status_code=503, detail="Set SENTINELPS_API_TOKEN before using protected API endpoints")
+        raise HTTPException(status_code=503, detail="Set SCATTERAI_API_TOKEN before using protected API endpoints")
     expected = f"Bearer {API_TOKEN}"
     if not authorization or not hmac.compare_digest(authorization, expected):
         raise HTTPException(status_code=401, detail="Missing or invalid bearer token")
