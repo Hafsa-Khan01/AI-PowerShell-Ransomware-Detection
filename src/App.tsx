@@ -100,7 +100,7 @@ function timeNow() {
 }
 
 function App() {
-  const [activeTab, setActiveTab] = useState<'evaluator' | 'telemetry' | 'architecture' | 'analytics'>('evaluator')
+  const [activeTab, setActiveTab] = useState<'evaluator' | 'telemetry' | 'architecture' | 'analytics' | 'incidents'>('evaluator')
   const [commandInput, setCommandInput] = useState(presets[0].command)
   const [result, setResult] = useState<Finding>(() => analyzeCommand(presets[0].command))
   const [logs, setLogs] = useState<LogEntry[]>(initialLogs)
