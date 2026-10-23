@@ -1,4 +1,4 @@
-# SentinelPS: local endpoint telemetry and behavior MVP
+# SCATTER AI: local endpoint telemetry and behavior MVP
 
 This feature branch adds a defensive local telemetry path to the existing React dashboard: FastAPI, SQLite, PowerShell Script Block Logging collection, metadata-only file-change monitoring, a unified incident timeline, JSON report export, and an optional educational ML baseline.
 
@@ -43,7 +43,7 @@ Enable PowerShell Script Block Logging only on an authorized test machine and in
 
 ~~~powershell
 $env:SENTINELPS_API_TOKEN = '<same token as the API>'
-.\\scripts\\Collect-SentinelPS.ps1 -SinceMinutes 15
+.\\scripts\\Collect-SCATTER AI.ps1 -SinceMinutes 15
 ~~~
 
 To poll periodically, add -Watch -PollSeconds 15. The collector only reads existing Event ID 4104 records from Microsoft-Windows-PowerShell/Operational; it does not create attack activity.
