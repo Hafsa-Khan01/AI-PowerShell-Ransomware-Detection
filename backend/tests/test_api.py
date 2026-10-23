@@ -49,3 +49,42 @@ def test_event_ingestion_is_persisted_and_deduplicated(tmp_path, monkeypatch):
     assert listing.status_code == 200
     assert listing.json()["count"] == 1
     assert listing.json()["events"][0]["verdict"] == "CRITICAL"
+
+
+def test_file_behavior_events_raise_mass_change_signal_and_appear_in_timeline(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "behavior-test.db")
+    for index in range(20):
+        event = {
+            "source_event_id": f"LABPC:{index}",
+            "timestamp": "2026-10-23T12:00:00Z",
+            "computer": "LABPC",
+            "event_type": "changed",
+            "path": f"C:/SentinelPS-Lab/sample-{index}.txt",
+            "extension": ".txt",
+            "size_bytes": 128,
+        }
+        response = client.post("/api/behavior/events", headers=AUTH, json=event)
+        assert response.status_code == 200
+    assert response.json()["verdict"] == "HIGH"
+    timeline = client.get("/api/incidents", headers=AUTH)
+    assert timeline.status_code == 200
+    assert any(item["source"] == "file-behavior" for item in timeline.json()["incidents"])
+
+
+def test_file_behavior_endpoint_requires_auth():
+    response = client.post("/api/behavior/events", json={
+        "source_event_id": "LABPC:unauth",
+        "timestamp": "2026-10-23T12:00:00Z",
+        "computer": "LABPC",
+        "event_type": "changed",
+        "path": "C:/SentinelPS-Lab/a.txt",
+        "extension": ".txt",
+        "size_bytes": 12,
+    })
+    assert response.status_code == 401
+
+
+def test_ml_endpoint_explains_model_missing(monkeypatch):
+    monkeypatch.setattr(main, "MODEL_PATH", main.BASE_DIR / "models" / "missing-model-for-test.joblib")
+    response = client.post("/api/ml/analyze", headers=AUTH, json={"command": "Get-Service"})
+    assert response.status_code == 503
