@@ -1,4 +1,4 @@
-"""Local-only SentinelPS API. It analyzes text and stores endpoint events; it never executes commands."""
+"""Local-only SCATTER AI API. It analyzes text and stores endpoint events; it never executes commands."""
 from __future__ import annotations
 
 import hmac
@@ -20,7 +20,7 @@ DB_PATH = Path(os.getenv("SENTINELPS_DB_PATH", str(BASE_DIR / "data" / "sentinel
 API_TOKEN = os.getenv("SENTINELPS_API_TOKEN", "")
 MODEL_PATH = BASE_DIR / "models" / "powershell_baseline.joblib"
 
-app = FastAPI(title="SentinelPS Local Telemetry API", version="0.2.0", description="Local defensive PowerShell telemetry and explainable detection. Does not execute or block commands.")
+app = FastAPI(title="SCATTER AI Local Telemetry API", version="0.2.0", description="Local defensive PowerShell telemetry and explainable detection. Does not execute or block commands.")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"],
@@ -106,7 +106,7 @@ class FileBehaviorEvent(BaseModel):
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "service": "sentinelps-local-api", "version": app.version}
+    return {"status": "ok", "service": "scatter-ai-local-api", "version": app.version}
 
 
 @app.post("/api/analyze")
