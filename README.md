@@ -8,6 +8,9 @@ SentinelPS is a defensive learning project for explainable PowerShell risk analy
 - Optional FastAPI backend with bearer-token-protected analysis, event-ingestion, persisted event listing and summary endpoints.
 - SQLite event storage with duplicate event-ID protection.
 - Read-only Windows PowerShell collector for existing PowerShell Operational Event ID 4104 records.
+- Metadata-only file-change monitor with a simple mass-change triage heuristic for an explicitly selected lab folder.
+- Optional scikit-learn text baseline with a reproducible training/evaluation script and a clearly labeled synthetic dataset.
+- Unified incident timeline with JSON evidence export; demo sample rows and Windows event records are labeled separately.
 - Unit tests for the detector and basic API authorization/analysis behavior.
 - Explicit UI warning that analyzed commands are never executed and that response is not automatic.
 
@@ -39,7 +42,7 @@ Keep the API terminal open. Visit `http://127.0.0.1:8000/health`. In the dashboa
 
 ## Windows event collection
 
-For detailed setup, authorization requirements, Event ID 4104 policy considerations and troubleshooting, see [docs/REAL-WORKING-MVP.md](docs/REAL-WORKING-MVP.md).
+For detailed setup, authorization requirements, Event ID 4104 policy considerations, file metadata monitoring and ML baseline training, see [docs/REAL-WORKING-MVP.md](docs/REAL-WORKING-MVP.md).
 
 The collector reads existing logs only. It does not execute suspicious commands, kill processes, quarantine files, or modify the operating system.
 
@@ -60,6 +63,6 @@ python -m pytest -q
 
 ## Honest scope and limitations
 
-This is an educational prototype, not a production EDR or complete ransomware prevention system. The detector uses hand-written explainable heuristics; risk scores are not trained-model confidence or calibrated probabilities. Event ID 4104 collection requires PowerShell Script Block Logging and does not observe all endpoint behavior. A low-risk result is not proof of safety.
+This is an educational prototype, not a production EDR or complete ransomware prevention system. Rule scores are explainable heuristics. The optional ML baseline uses a tiny synthetic dataset and is not validated; its confidence is not calibrated. File-change thresholds are triage signals, not proof of ransomware. Event ID 4104 collection requires PowerShell Script Block Logging and does not observe all endpoint behavior. A low-risk result is not proof of safety.
 
 No automatic containment is implemented. Do not connect unreviewed automated response to real endpoints. Before production use, the project would need broader data collection, a rigorously evaluated model, stronger key management, deployment hardening, event retention/privacy controls, and extensive Windows integration tests.
