@@ -50,11 +50,11 @@ To poll periodically, add -Watch -PollSeconds 15. The collector only reads exist
 
 ## 4. Monitor file-change metadata in a lab folder
 
-Create a dedicated empty test folder you own, for example C:\\SentinelPS-Lab. Start the API and set the same token in a new PowerShell terminal:
+Create a dedicated empty test folder you own, for example C:\\SCATTER AI-Lab. Start the API and set the same token in a new PowerShell terminal:
 
 ~~~powershell
 $env:SENTINELPS_API_TOKEN = '<same token as the API>'
-.\\scripts\\Monitor-FileBehavior.ps1 -MonitorPath 'C:\\SentinelPS-Lab'
+.\\scripts\\Monitor-FileBehavior.ps1 -MonitorPath 'C:\\SCATTER AI-Lab'
 ~~~
 
 This watches metadata under the selected folder recursively. Use only a lab folder with non-sensitive files. It reports path, extension, size and event type, not file contents. Stop with Ctrl+C. The heuristic may generate false positives or miss real attacks; do not use it as a replacement for endpoint security software.
