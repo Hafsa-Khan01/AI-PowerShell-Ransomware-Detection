@@ -22,3 +22,13 @@
 .api-summary b{margin-left:8px;color:#e6f1fa;font:600 12px var(--mono)}
 .api-help{margin:12px 0 0;color:#74869d;font-size:10px;line-height:1.7}
 @media(max-width:720px){.api-fields{grid-template-columns:1fr}.api-fields button{width:100%}.api-connect-body{padding:14px}}
+
+
+.source-badge{display:inline-flex;align-items:center;max-width:100%;padding:5px 7px;border-radius:5px;border:1px solid #354155;font:9px var(--mono);letter-spacing:.3px;white-space:normal;overflow-wrap:anywhere}
+.source-demo{color:#d2b77b;background:#2b2417;border-color:#5d4925}
+.source-live{color:#80e3bc;background:#102a25;border-color:#275746}
+.source-file{color:#8ed9f4;background:#112938;border-color:#24566a}
+.ml-baseline{display:grid;gap:12px}
+.ml-baseline label{display:grid;gap:8px;color:#a4b2c6;font-size:12px}
+.ml-baseline textarea{width:100%;resize:vertical;border:1px solid #29394d;border-radius:7px;padding:10px;background:#080f19;color:#d9e8f4;font:11px var(--mono)}
+.ml-baseline p{margin:0;color:#91a4bb;font-size:11px;line-height:1.7;overflow-wrap:anywhere}
