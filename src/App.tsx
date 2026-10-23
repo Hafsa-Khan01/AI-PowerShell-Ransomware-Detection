@@ -141,7 +141,7 @@ function App() {
   }
 
   const connectLocalApi = async () => {
-    const base = apiBase.trim().replace(/\\/$/, '')
+    const base = apiBase.trim().replace(/\/$/, '')
     if (!base || !apiToken.trim()) {
       setApiStatus('Enter the local API URL and bearer token')
       return
