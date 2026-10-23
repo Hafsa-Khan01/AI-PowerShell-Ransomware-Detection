@@ -18,6 +18,7 @@ from .detector import analyze_command
 BASE_DIR = Path(__file__).resolve().parents[1]
 DB_PATH = Path(os.getenv("SENTINELPS_DB_PATH", str(BASE_DIR / "data" / "sentinelps.db"))).resolve()
 API_TOKEN = os.getenv("SENTINELPS_API_TOKEN", "")
+MODEL_PATH = BASE_DIR / "models" / "powershell_baseline.joblib"
 
 app = FastAPI(title="SentinelPS Local Telemetry API", version="0.2.0", description="Local defensive PowerShell telemetry and explainable detection. Does not execute or block commands.")
 app.add_middleware(
@@ -111,6 +112,27 @@ def health() -> dict:
 @app.post("/api/analyze")
 def analyze(payload: AnalyzeRequest, _: None = Depends(require_token)) -> dict:
     return {"analysis_mode": "explainable_rules", "command_executed": False, "finding": analyze_command(payload.command)}
+
+
+@app.post("/api/ml/analyze")
+def ml_analyze(payload: AnalyzeRequest, _: None = Depends(require_token)) -> dict:
+    if not MODEL_PATH.exists():
+        raise HTTPException(status_code=503, detail="ML model not trained yet. Follow backend/ml/README.md.")
+    import joblib
+    model = joblib.load(MODEL_PATH)
+    prediction = str(model.predict([payload.command])[0])
+    confidence = None
+    if hasattr(model, "predict_proba"):
+        probabilities = model.predict_proba([payload.command])[0]
+        confidence = round(float(max(probabilities)), 4)
+    return {
+        "analysis_mode": "synthetic_dataset_baseline",
+        "prediction": prediction,
+        "model_confidence": confidence,
+        "confidence_is_calibrated": False,
+        "command_executed": False,
+        "warning": "Educational baseline trained on a small synthetic dataset; not validated for production use.",
+    }
 
 
 @app.post("/api/events")
