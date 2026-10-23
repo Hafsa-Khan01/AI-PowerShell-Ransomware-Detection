@@ -7,9 +7,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$token = $env:SENTINELPS_API_TOKEN
+$token = $env:SCATTERAI_API_TOKEN
+if ([string]::IsNullOrWhiteSpace($token)) { $token = $env:SENTINELPS_API_TOKEN }
 if ([string]::IsNullOrWhiteSpace($token)) {
-    throw 'Set the SENTINELPS_API_TOKEN environment variable before running the collector.'
+    throw 'Set SCATTERAI_API_TOKEN before running the collector (legacy SENTINELPS_API_TOKEN is also accepted).'
 }
 if ($SinceMinutes -lt 1 -or $SinceMinutes -gt 1440) { throw 'SinceMinutes must be between 1 and 1440.' }
 if ($PollSeconds -lt 5 -or $PollSeconds -gt 300) { throw 'PollSeconds must be between 5 and 300.' }
