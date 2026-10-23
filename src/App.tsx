@@ -105,6 +105,11 @@ function App() {
   const [filter, setFilter] = useState<'ALL' | Verdict>('ALL')
   const [autoContainment, setAutoContainment] = useState(true)
   const [notice, setNotice] = useState('Demo mode · no operating-system processes are modified')
+  const [apiBase, setApiBase] = useState('http://127.0.0.1:8000')
+  const [apiToken, setApiToken] = useState('')
+  const [apiStatus, setApiStatus] = useState('Not connected')
+  const [apiBusy, setApiBusy] = useState(false)
+  const [apiSummary, setApiSummary] = useState<{total:number;critical:number;high:number;benign:number} | null>(null)
 
   const counts = useMemo(() => ({
     total: logs.length,
@@ -133,6 +138,52 @@ function App() {
     setLogs((previous) => [entry, ...previous].slice(0, 100))
     setNotice(isThreat ? (autoContainment ? 'Demo containment decision recorded. No process was terminated.' : 'Threat flagged for analyst review. No process was terminated.') : 'Low-risk result recorded in demo telemetry.')
     setActiveTab('evaluator')
+  }
+
+  const connectLocalApi = async () => {
+    const base = apiBase.trim().replace(/\\/$/, '')
+    if (!base || !apiToken.trim()) {
+      setApiStatus('Enter the local API URL and bearer token')
+      return
+    }
+    setApiBusy(true)
+    setApiStatus('Connecting…')
+    try {
+      const health = await fetch(`${base}/health`)
+      if (!health.ok) throw new Error('Health check failed')
+      const headers = { Authorization: `Bearer ${apiToken.trim()}` }
+      const [summaryResponse, eventsResponse] = await Promise.all([
+        fetch(`${base}/api/summary`, { headers }),
+        fetch(`${base}/api/events?limit=100`, { headers }),
+      ])
+      if (summaryResponse.status === 401 || eventsResponse.status === 401) throw new Error('Token rejected. Check the token used to start the API.')
+      if (!summaryResponse.ok || !eventsResponse.ok) throw new Error('API request failed')
+      const summary = await summaryResponse.json()
+      const payload = await eventsResponse.json()
+      setApiSummary(summary)
+      const liveLogs: LogEntry[] = payload.events.map((event: {
+        id:number; timestamp:string; computer:string; username:string; windows_event_id:number;
+        command_text:string; score:number; verdict:Verdict; mitre:string; details:string;
+      }) => ({
+        id: `API-${event.id}`,
+        timestamp: event.timestamp,
+        pid: event.windows_event_id,
+        user: `${event.computer}\\\\${event.username}`,
+        command: event.command_text,
+        score: event.score,
+        verdict: event.verdict,
+        mitre: event.mitre,
+        action: event.verdict === 'BENIGN' ? 'MONITOR ONLY' : 'ALERT · REVIEW',
+        details: event.details,
+      }))
+      setLogs(liveLogs)
+      setApiStatus(`Connected · ${liveLogs.length} persisted endpoint events loaded`)
+      setNotice('Connected to the local API. Alerts are detections only; no endpoint response is performed.')
+    } catch (error) {
+      setApiStatus(error instanceof Error ? error.message : 'Connection failed')
+    } finally {
+      setApiBusy(false)
+    }
   }
 
   const filteredLogs = logs.filter((log) => filter === 'ALL' || log.verdict === filter)
@@ -182,6 +233,20 @@ function App() {
             </button>
           ))}
         </nav>
+
+        <section className="panel api-connect-panel">
+          <PanelHeader eyebrow="LOCAL BACKEND / OPTIONAL" title="Connect real endpoint telemetry" meta="READ-ONLY API" />
+          <div className="api-connect-body">
+            <div className="api-fields">
+              <label>API URL<input value={apiBase} onChange={(event) => setApiBase(event.target.value)} placeholder="http://127.0.0.1:8000" /></label>
+              <label>Bearer token<input type="password" value={apiToken} onChange={(event) => setApiToken(event.target.value)} placeholder="Paste the local API token" autoComplete="off" /></label>
+              <button className="primary-btn" onClick={connectLocalApi} disabled={apiBusy}>{apiBusy ? 'Connecting…' : 'Connect & load events'}</button>
+            </div>
+            <div className="api-status-line"><span className={apiStatus.startsWith('Connected') ? 'api-status-dot connected' : 'api-status-dot'} />{apiStatus}</div>
+            {apiSummary && <div className="api-summary"><span>Persisted events <b>{apiSummary.total}</b></span><span>Critical <b>{apiSummary.critical}</b></span><span>High <b>{apiSummary.high}</b></span><span>Low-risk <b>{apiSummary.benign}</b></span></div>}
+            <p className="api-help">Run the local FastAPI service and read-only Windows collector from the setup guide. Connecting replaces the sample telemetry list with records stored by your local API. This dashboard never executes analyzed commands or blocks processes.</p>
+          </div>
+        </section>
 
         {activeTab === 'evaluator' && (
           <div className="content-grid">
