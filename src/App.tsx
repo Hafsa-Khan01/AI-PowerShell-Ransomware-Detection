@@ -358,12 +358,12 @@ function App() {
             <div className="table-tools">
               <p className="api-help">Windows PowerShell events and file-change metadata are ordered by timestamp. Demo fixtures are not shown as live incidents.</p>
               <button className="secondary-btn" onClick={() => {
-                const report = { generatedAt: new Date().toISOString(), source: 'SentinelPS local API', incidentCount: incidents.length, incidents }
+                const report = { generatedAt: new Date().toISOString(), source: 'SCATTER AI local API', incidentCount: incidents.length, incidents }
                 const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
                 const url = URL.createObjectURL(blob)
                 const link = document.createElement('a')
                 link.href = url
-                link.download = 'sentinelps-incident-report.json'
+                link.download = 'scatter-ai-incident-report.json'
                 link.click()
                 URL.revokeObjectURL(url)
               }} disabled={incidents.length === 0}>Export incident report (JSON)</button>
