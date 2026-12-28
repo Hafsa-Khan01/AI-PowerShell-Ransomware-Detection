@@ -5,13 +5,14 @@ import hmac
 import json
 import os
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .detector import analyze_command
 
@@ -69,6 +70,20 @@ def connect_db() -> sqlite3.Connection:
     return conn
 
 
+@contextmanager
+def database():
+    """Yield a SQLite connection and always close it after the request."""
+    conn = connect_db()
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 def require_token(authorization: Annotated[str | None, Header()] = None) -> None:
     if not API_TOKEN:
         raise HTTPException(status_code=503, detail="Set SENTINELPS_API_TOKEN before using protected API endpoints")
@@ -81,9 +96,24 @@ class AnalyzeRequest(BaseModel):
     command: str = Field(max_length=100_000)
 
 
-class EndpointEvent(BaseModel):
-    source_event_id: str = Field(min_length=1, max_length=300)
+class TimestampedEvent(BaseModel):
     timestamp: str = Field(min_length=1, max_length=100)
+
+    @field_validator("timestamp")
+    @classmethod
+    def normalize_timestamp(cls, value: str) -> str:
+        """Require an explicit timezone and store event times as UTC ISO-8601."""
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("timestamp must be a valid ISO-8601 datetime") from exc
+        if parsed.tzinfo is None:
+            raise ValueError("timestamp must include a timezone")
+        return parsed.astimezone(timezone.utc).isoformat()
+
+
+class EndpointEvent(TimestampedEvent):
+    source_event_id: str = Field(min_length=1, max_length=300)
     computer: str = Field(min_length=1, max_length=255)
     username: str = Field(default="unknown", max_length=255)
     windows_event_id: int = Field(default=4104, ge=1, le=65535)
@@ -94,9 +124,8 @@ class EventBatch(BaseModel):
     events: list[EndpointEvent] = Field(max_length=500)
 
 
-class FileBehaviorEvent(BaseModel):
+class FileBehaviorEvent(TimestampedEvent):
     source_event_id: str = Field(min_length=1, max_length=300)
-    timestamp: str = Field(min_length=1, max_length=100)
     computer: str = Field(min_length=1, max_length=255)
     event_type: str = Field(pattern="^(created|changed|deleted|renamed)$")
     path: str = Field(min_length=1, max_length=2048)
@@ -118,13 +147,19 @@ def analyze(payload: AnalyzeRequest, _: None = Depends(require_token)) -> dict:
 def ml_analyze(payload: AnalyzeRequest, _: None = Depends(require_token)) -> dict:
     if not MODEL_PATH.exists():
         raise HTTPException(status_code=503, detail="ML model not trained yet. Follow backend/ml/README.md.")
-    import joblib
-    model = joblib.load(MODEL_PATH)
-    prediction = str(model.predict([payload.command])[0])
-    confidence = None
-    if hasattr(model, "predict_proba"):
-        probabilities = model.predict_proba([payload.command])[0]
-        confidence = round(float(max(probabilities)), 4)
+    try:
+        import joblib
+        model = joblib.load(MODEL_PATH)
+        prediction = str(model.predict([payload.command])[0])
+        confidence = None
+        if hasattr(model, "predict_proba"):
+            probabilities = model.predict_proba([payload.command])[0]
+            confidence = round(float(max(probabilities)), 4)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="The local ML artifact could not be loaded. Retrain it with python -m ml.train_model.",
+        ) from exc
     return {
         "analysis_mode": "synthetic_dataset_baseline",
         "prediction": prediction,
@@ -140,7 +175,7 @@ def ingest(payload: EventBatch, _: None = Depends(require_token)) -> dict:
     inserted = 0
     duplicates = 0
     now = datetime.now(timezone.utc).isoformat()
-    with connect_db() as conn:
+    with database() as conn:
         for event in payload.events:
             finding = analyze_command(event.command_text)
             cursor = conn.execute(
