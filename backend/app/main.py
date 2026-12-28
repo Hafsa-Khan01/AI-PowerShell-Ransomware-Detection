@@ -257,5 +257,19 @@ def summary(_: None = Depends(require_token)) -> dict:
     with database() as conn:
         rows = conn.execute("SELECT verdict, COUNT(*) AS count FROM endpoint_events GROUP BY verdict").fetchall()
         total = conn.execute("SELECT COUNT(*) FROM endpoint_events").fetchone()[0]
+        behavior_rows = conn.execute("SELECT verdict, COUNT(*) AS count FROM behavior_events GROUP BY verdict").fetchall()
+        behavior_total = conn.execute("SELECT COUNT(*) FROM behavior_events").fetchone()[0]
     counts = {row["verdict"].lower(): row["count"] for row in rows}
-    return {"total": total, "critical": counts.get("critical", 0), "high": counts.get("high", 0), "benign": counts.get("benign", 0)}
+    behavior_counts = {row["verdict"].lower(): row["count"] for row in behavior_rows}
+    return {
+        "total": total,
+        "critical": counts.get("critical", 0),
+        "high": counts.get("high", 0),
+        "benign": counts.get("benign", 0),
+        "file_behavior": {
+            "total": behavior_total,
+            "critical": behavior_counts.get("critical", 0),
+            "high": behavior_counts.get("high", 0),
+            "benign": behavior_counts.get("benign", 0),
+        },
+    }
