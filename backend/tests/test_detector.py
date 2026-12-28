@@ -81,3 +81,15 @@ def test_dynamic_execution_is_flagged_for_review():
     result = analyze_command("Invoke-Expression $scriptText")
     assert result["verdict"] == "HIGH"
     assert result["mitre"] == "T1059.001"
+
+
+
+def test_highest_severity_rule_controls_primary_classification():
+    result = analyze_command(
+        "vssadmin.exe delete shadows /all /quiet; Invoke-WebRequest https://example.invalid"
+    )
+    assert result["score"] == 98
+    assert result["verdict"] == "CRITICAL"
+    assert result["category"] == "RECOVERY INHIBITION"
+    assert result["mitre"] == "T1490"
+    assert "remote content retrieval" in result["indicators"]
