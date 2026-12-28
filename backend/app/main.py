@@ -6,7 +6,7 @@ import json
 import os
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated
 
@@ -220,7 +220,7 @@ def ingest_file_behavior(payload: FileBehaviorEvent, _: None = Depends(require_t
         )
         if cursor.rowcount == 0:
             return {"inserted": False, "duplicate": True, "command_executed": False}
-        cutoff = (now - __import__("datetime").timedelta(seconds=60)).isoformat()
+        cutoff = (now - timedelta(seconds=60)).isoformat()
         recent = conn.execute(
             "SELECT COUNT(*) AS total, SUM(CASE WHEN lower(extension) IN ('.locked','.encrypted','.crypt','.crypto','.ryk','.enc') THEN 1 ELSE 0 END) AS risky FROM behavior_events WHERE computer=? AND received_at >= ?",
             (payload.computer, cutoff),
