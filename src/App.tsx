@@ -13,7 +13,7 @@ type LogEntry = {
   mitre: string
   action: string
   details: string
-  source?: 'DEMO SAMPLE' | 'WINDOWS EVENT LOG'
+  source?: 'DEMO SAMPLE' | 'WINDOWS EVENT LOG' | 'LOCAL API ANALYSIS'
 }
 type Incident = { id: number; timestamp: string; computer: string; source: string; verdict: string; score: number; explanation: string; evidence: string }
 type Finding = {
@@ -131,6 +131,8 @@ function App() {
   const [apiToken, setApiToken] = useState('')
   const [apiStatus, setApiStatus] = useState('Not connected')
   const [apiBusy, setApiBusy] = useState(false)
+  const [backendAnalysisBusy, setBackendAnalysisBusy] = useState(false)
+  const [backendAnalysisStatus, setBackendAnalysisStatus] = useState('Optional: enter the API bearer token to analyze with the backend rules.')
   const [apiSummary, setApiSummary] = useState<{total:number;critical:number;high:number;benign:number} | null>(null)
   const [incidents, setIncidents] = useState<Incident[]>([])
   const [mlCommand, setMlCommand] = useState('Get-Service')
@@ -213,6 +215,52 @@ function App() {
       setApiStatus(error instanceof Error ? error.message : 'Connection failed')
     } finally {
       setApiBusy(false)
+    }
+  }
+
+  const runBackendAnalysis = async () => {
+    const base = apiBase.trim().replace(/\/$/, '')
+    const token = apiToken.trim()
+    if (!base || !token) {
+      setBackendAnalysisStatus('Enter the local API URL and bearer token first.')
+      return
+    }
+
+    setBackendAnalysisBusy(true)
+    setBackendAnalysisStatus('Sending command text to the local API for analysis…')
+    try {
+      const response = await fetch(base + '/api/analyze', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ command: commandInput }),
+      })
+      const payload = await response.json() as { detail?: string; finding?: Finding }
+      if (!response.ok || !payload.finding) throw new Error(payload.detail || 'Backend analysis failed')
+
+      const finding = payload.finding
+      setResult(finding)
+      const isThreat = finding.verdict !== 'BENIGN'
+      const entry: LogEntry = {
+        id: 'API-ANALYSIS-' + Date.now(),
+        timestamp: timeNow(),
+        pid: 0,
+        user: 'LOCAL API / RULE ENGINE',
+        command: commandInput.trim() || '(empty input)',
+        score: finding.score,
+        verdict: finding.verdict,
+        mitre: finding.mitre,
+        action: isThreat ? 'ALERT · REVIEW' : 'MONITOR ONLY',
+        details: finding.details,
+        source: 'LOCAL API ANALYSIS',
+      }
+      setLogs((previous) => [entry, ...previous].slice(0, 100))
+      setBackendAnalysisStatus('Backend analysis complete · ' + finding.verdict + ' · score ' + finding.score)
+      setNotice('The local FastAPI rule engine analyzed the text. No command was executed.')
+      setActiveTab('evaluator')
+    } catch (error) {
+      setBackendAnalysisStatus(error instanceof Error ? error.message : 'Backend analysis failed')
+    } finally {
+      setBackendAnalysisBusy(false)
     }
   }
 
@@ -308,7 +356,14 @@ function App() {
                   <div className="terminal-top"><span className="terminal-lights"><i /><i /><i /></span><span>PS · COMMAND INSPECTOR</span><span className="terminal-live">READY</span></div>
                   <div className="input-wrap"><span className="prompt">PS&gt;</span><textarea id="command" value={commandInput} onChange={(event) => setCommandInput(event.target.value)} rows={4} placeholder="Paste a PowerShell command for analysis…" spellCheck={false} /></div>
                 </div>
-                <div className="input-actions"><span className="muted">{commandInput.length} characters</span><button className="primary-btn" onClick={() => runAnalysis()}><span>⌕</span> Analyze command</button></div>
+                <div className="input-actions">
+                  <span className="muted">{commandInput.length} characters</span>
+                  <div className="analysis-actions">
+                    <button className="primary-btn" onClick={() => runAnalysis()}><span>⌕</span> Analyze locally</button>
+                    <button className="secondary-btn" onClick={runBackendAnalysis} disabled={backendAnalysisBusy || !apiToken.trim()}>{backendAnalysisBusy ? 'Analyzing…' : 'Analyze with API'}</button>
+                  </div>
+                </div>
+                <p className="analysis-api-status" role="status">{backendAnalysisStatus}</p>
                 <div className="section-divider"><span>QUICK TEST CASES</span><i /></div>
                 <div className="preset-list">
                   {presets.map((preset) => (
@@ -355,7 +410,7 @@ function App() {
           <section className="panel">
             <PanelHeader eyebrow="LIVE SESSION / EVENTS" title="Telemetry & response log" meta={`${filteredLogs.length} EVENTS`} />
             <div className="table-tools"><div className="filter-group">{(['ALL', 'CRITICAL', 'HIGH', 'BENIGN'] as const).map((value) => <button key={value} onClick={() => setFilter(value)} className={`filter-btn ${filter === value ? 'selected' : ''}`}>{value}</button>)}</div><button className="secondary-btn" onClick={() => { setLogs([]); setNotice('Telemetry cleared for this browser session.') }}>Clear session log</button></div>
-            <div className="table-wrap"><table><thead><tr><th>EVENT / TIME</th><th>SOURCE</th><th>COMMAND</th><th>RISK</th><th>MITRE ID</th><th>RESPONSE</th></tr></thead><tbody>{filteredLogs.map((log) => <tr key={log.id}><td><strong className="log-id">{log.id}</strong><small className="table-sub">{log.timestamp}</small></td><td><span className={log.source === 'WINDOWS EVENT LOG' ? 'source-badge source-live' : 'source-badge source-demo'}>{log.source ?? 'DEMO SAMPLE'}</span></td><td><code className="command-cell">{log.command}</code><small className="table-sub">{log.user} · PID {log.pid}</small></td><td><span className={`risk-badge ${log.verdict.toLowerCase()}`}>{log.verdict} · {log.score}</span></td><td><code>{log.mitre}</code></td><td><span className={log.verdict === 'BENIGN' ? 'action-safe' : 'action-block'}>{log.action}</span><small className="table-sub">{log.details}</small></td></tr>)}</tbody></table>{filteredLogs.length === 0 && <div className="empty-state">No events match this filter.</div>}</div>
+            <div className="table-wrap"><table><thead><tr><th>EVENT / TIME</th><th>SOURCE</th><th>COMMAND</th><th>RISK</th><th>MITRE ID</th><th>RESPONSE</th></tr></thead><tbody>{filteredLogs.map((log) => <tr key={log.id}><td><strong className="log-id">{log.id}</strong><small className="table-sub">{log.timestamp}</small></td><td><span className={log.source && log.source !== 'DEMO SAMPLE' ? 'source-badge source-live' : 'source-badge source-demo'}>{log.source ?? 'DEMO SAMPLE'}</span></td><td><code className="command-cell">{log.command}</code><small className="table-sub">{log.user} · PID {log.pid}</small></td><td><span className={`risk-badge ${log.verdict.toLowerCase()}`}>{log.verdict} · {log.score}</span></td><td><code>{log.mitre}</code></td><td><span className={log.verdict === 'BENIGN' ? 'action-safe' : 'action-block'}>{log.action}</span><small className="table-sub">{log.details}</small></td></tr>)}</tbody></table>{filteredLogs.length === 0 && <div className="empty-state">No events match this filter.</div>}</div>
           </section>
         )}
 
