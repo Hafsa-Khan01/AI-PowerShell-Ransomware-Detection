@@ -81,7 +81,7 @@ All except /health require a bearer token.
 - POST /api/behavior/events — ingest file metadata event.
 - GET /api/behavior/events?limit=100 — file metadata events.
 - GET /api/incidents?limit=100 — unified investigation timeline.
-- GET /api/summary — PowerShell event counts.
+- GET /api/summary — PowerShell and file-behavior event totals by severity.
 
 ## 7. Validation
 
