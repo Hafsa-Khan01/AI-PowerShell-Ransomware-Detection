@@ -51,7 +51,7 @@ function analyzeCommand(raw: string): Finding {
   const indicators: string[] = []
   if (!command) return { score: 0, verdict: 'BENIGN', category: 'EMPTY INPUT', technique: 'No command supplied', mitre: '—', details: 'Enter a command to run the local heuristic check.', indicators: [] }
 
-  let score = 4
+  let score = 5
   let category = 'No known high-risk pattern'
   let technique = 'No mapped technique'
   let mitre = '—'
@@ -91,6 +91,11 @@ function analyzeCommand(raw: string): Finding {
     score = Math.max(score, 82); category = 'REMOTE CONTENT RETRIEVAL'; technique = 'Ingress tool transfer'; mitre = 'T1105'
     details = 'Certutil URL cache retrieval can download remote content; inspect the source and resulting file.'
     indicators.push('certutil remote file retrieval')
+  }
+  if (/\b(start-process|invoke-expression|\biex\b)\b/.test(lower)) {
+    score = Math.max(score, 55); category = 'DYNAMIC EXECUTION'; technique = 'Command and scripting interpreter'; mitre = 'T1059.001'
+    details = 'Dynamic execution can hide intent; review the full command chain.'
+    indicators.push('dynamic execution')
   }
   if (/(?:-encodedcommand|\s-enc(?:\s|$)|executionpolicy\s+bypass)/.test(lower)) {
     score = Math.max(score, 72); category = 'OBFUSCATION / POLICY BYPASS'; technique = 'Obfuscated files or information'; mitre = 'T1027'
