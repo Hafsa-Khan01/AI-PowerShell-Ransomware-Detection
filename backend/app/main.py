@@ -193,7 +193,7 @@ def ingest(payload: EventBatch, _: None = Depends(require_token)) -> dict:
 
 @app.get("/api/events")
 def list_events(limit: Annotated[int, Query(ge=1, le=500)] = 100, _: None = Depends(require_token)) -> dict:
-    with connect_db() as conn:
+    with database() as conn:
         rows = conn.execute("SELECT * FROM endpoint_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     events = []
     for row in rows:
@@ -210,7 +210,7 @@ def ingest_file_behavior(payload: FileBehaviorEvent, _: None = Depends(require_t
     extension = payload.extension.lower()
     score, verdict = 25, "BENIGN"
     explanation = "Single file-system metadata event; retained for timeline context."
-    with connect_db() as conn:
+    with database() as conn:
         cursor = conn.execute(
             """INSERT OR IGNORE INTO behavior_events
             (source_event_id,timestamp,computer,event_type,path,extension,size_bytes,score,verdict,explanation,received_at)
@@ -237,14 +237,14 @@ def ingest_file_behavior(payload: FileBehaviorEvent, _: None = Depends(require_t
 
 @app.get("/api/behavior/events")
 def list_file_behavior(limit: Annotated[int, Query(ge=1, le=500)] = 100, _: None = Depends(require_token)) -> dict:
-    with connect_db() as conn:
+    with database() as conn:
         rows = conn.execute("SELECT * FROM behavior_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     return {"count": len(rows), "events": [dict(row) for row in rows]}
 
 
 @app.get("/api/incidents")
 def incident_timeline(limit: Annotated[int, Query(ge=1, le=500)] = 100, _: None = Depends(require_token)) -> dict:
-    with connect_db() as conn:
+    with database() as conn:
         powershell = conn.execute("SELECT id, timestamp, computer, 'powershell' AS source, verdict, score, details AS explanation, command_text AS evidence FROM endpoint_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         files = conn.execute("SELECT id, timestamp, computer, 'file-behavior' AS source, verdict, score, explanation, path AS evidence FROM behavior_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     items = [dict(row) for row in list(powershell) + list(files)]
@@ -254,7 +254,7 @@ def incident_timeline(limit: Annotated[int, Query(ge=1, le=500)] = 100, _: None 
 
 @app.get("/api/summary")
 def summary(_: None = Depends(require_token)) -> dict:
-    with connect_db() as conn:
+    with database() as conn:
         rows = conn.execute("SELECT verdict, COUNT(*) AS count FROM endpoint_events GROUP BY verdict").fetchall()
         total = conn.execute("SELECT COUNT(*) FROM endpoint_events").fetchone()[0]
     counts = {row["verdict"].lower(): row["count"] for row in rows}
