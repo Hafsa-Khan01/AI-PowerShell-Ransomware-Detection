@@ -70,6 +70,12 @@ try {
 finally {
     $watcher.EnableRaisingEvents = $false
     $watcher.Dispose()
-    Get-EventSubscriber | Where-Object { $_.SourceIdentifier -in @($created.Name, $changed.Name, $deleted.Name, $renamed.Name) } | Unregister-Event -ErrorAction SilentlyContinue
-    Remove-Job -Id @($created.Id, $changed.Id, $deleted.Id, $renamed.Id) -Force -ErrorAction SilentlyContinue
+    foreach ($subscription in @($created, $changed, $deleted, $renamed)) {
+        if ($null -ne $subscription) {
+            Unregister-Event -SubscriptionId $subscription.SubscriptionId -ErrorAction SilentlyContinue
+            if ($null -ne $subscription.Action) {
+                Remove-Job -Id $subscription.Action.Id -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
 }
