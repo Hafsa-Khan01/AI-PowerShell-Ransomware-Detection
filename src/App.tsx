@@ -348,7 +348,7 @@ function App() {
               <Stage number="03" icon="◈" title="Risk assessment" description="Evaluate explainable rules or a separately trained and validated model against features." tags={['Rules / ML model', 'Risk score']} />
               <Stage number="04" icon="⛨" title="Response & audit" description="Send alerts to a reviewed SOAR workflow, log the decision, and preserve evidence." tags={['Analyst approval', 'Audit trail']} />
             </div>
-            <div className="architecture-note"><strong>Current project status</strong><p>Stages are represented as a dashboard demo. This ZIP does not include an integrated Python inference API, trained model artifact, endpoint sensor, or real SOAR connector.</p></div>
+            <div className="architecture-note"><strong>Current implementation status</strong><p>The local FastAPI service accepts read-only PowerShell Event ID 4104 telemetry and metadata-only file activity, persists events in SQLite, and exposes a unified incident timeline. Rule analysis is explainable; the optional ML baseline must be trained locally. No endpoint blocking, process termination, quarantine, or live SOAR connector is implemented.</p></div>
           </section>
         )}
 
