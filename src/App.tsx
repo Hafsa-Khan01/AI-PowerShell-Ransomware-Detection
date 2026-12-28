@@ -94,7 +94,7 @@ function analyzeCommand(raw: string): Finding {
     indicators.push('certutil remote file retrieval')
   }
   if (/\b(start-process|invoke-expression|\biex\b)\b/.test(lower)) {
-    score = Math.max(score, 55); category = 'DYNAMIC EXECUTION'; technique = 'Command and scripting interpreter'; mitre = 'T1059.001'
+    score = Math.max(score, 60); category = 'DYNAMIC EXECUTION'; technique = 'Command and scripting interpreter'; mitre = 'T1059.001'
     details = 'Dynamic execution can hide intent; review the full command chain.'
     indicators.push('dynamic execution')
   }
