@@ -42,6 +42,7 @@ while ($true) {
 
     foreach ($record in $records) {
         $commandText = [string]$record.Message
+        if ([string]::IsNullOrWhiteSpace($commandText)) { $commandText = '[empty Event ID 4104 message]' }
         if ($commandText.Length -gt 100000) {
             $commandText = $commandText.Substring(0, 99980) + '... [TRUNCATED]'
         }
