@@ -69,9 +69,14 @@ def test_file_behavior_events_raise_mass_change_signal_and_appear_in_timeline(tm
         response = client.post("/api/behavior/events", headers=AUTH, json=event)
         assert response.status_code == 200
     assert response.json()["verdict"] == "HIGH"
+    file_events = client.get("/api/behavior/events?limit=100", headers=AUTH)
+    assert file_events.status_code == 200
+    assert file_events.json()["count"] == 20
+    assert all(item["verdict"] == "HIGH" for item in file_events.json()["events"])
+    assert all("Mass-change heuristic" in item["explanation"] for item in file_events.json()["events"])
     timeline = client.get("/api/incidents", headers=AUTH)
     assert timeline.status_code == 200
-    assert any(item["source"] == "file-behavior" for item in timeline.json()["incidents"])
+    assert any(item["source"] == "file-behavior" and item["verdict"] == "HIGH" for item in timeline.json()["incidents"])
 
 
 def test_file_behavior_endpoint_requires_auth():
