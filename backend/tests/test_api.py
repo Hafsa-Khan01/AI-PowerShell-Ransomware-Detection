@@ -88,3 +88,39 @@ def test_ml_endpoint_explains_model_missing(monkeypatch):
     monkeypatch.setattr(main, "MODEL_PATH", main.BASE_DIR / "models" / "missing-model-for-test.joblib")
     response = client.post("/api/ml/analyze", headers=AUTH, json={"command": "Get-Service"})
     assert response.status_code == 503
+
+
+
+def test_event_timestamp_requires_timezone():
+    event = {
+        "source_event_id": "TESTPC:bad-time",
+        "timestamp": "2026-10-23T12:00:00",
+        "computer": "TESTPC",
+        "command_text": "Get-Service",
+    }
+    response = client.post("/api/events", headers=AUTH, json={"events": [event]})
+    assert response.status_code == 422
+
+
+def test_event_timestamp_is_normalized_to_utc(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "timestamp-test.db")
+    event = {
+        "source_event_id": "TESTPC:offset-time",
+        "timestamp": "2026-10-23T15:00:00+03:00",
+        "computer": "TESTPC",
+        "command_text": "Get-Service",
+    }
+    response = client.post("/api/events", headers=AUTH, json={"events": [event]})
+    assert response.status_code == 200
+    listed = client.get("/api/events", headers=AUTH)
+    assert listed.status_code == 200
+    assert listed.json()["events"][0]["timestamp"] == "2026-10-23T12:00:00+00:00"
+
+
+def test_ml_endpoint_handles_corrupt_model_artifact(tmp_path, monkeypatch):
+    corrupt_model = tmp_path / "corrupt-model.joblib"
+    corrupt_model.write_text("not a valid model", encoding="utf-8")
+    monkeypatch.setattr(main, "MODEL_PATH", corrupt_model)
+    response = client.post("/api/ml/analyze", headers=AUTH, json={"command": "Get-Service"})
+    assert response.status_code == 503
+    assert "could not be loaded" in response.json()["detail"]
