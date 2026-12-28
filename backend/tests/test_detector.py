@@ -61,3 +61,16 @@ def test_certutil_remote_retrieval_is_detected():
     result = analyze_command("certutil.exe -urlcache -split -f https://example.invalid/sample")
     assert result["verdict"] == "HIGH"
     assert result["mitre"] == "T1105"
+
+
+
+def test_shadow_storage_resize_is_critical():
+    result = analyze_command("vssadmin.exe resize shadowstorage /for=C: /on=C: /maxsize=10%")
+    assert result["verdict"] == "CRITICAL"
+    assert result["mitre"] == "T1490"
+
+
+def test_recursive_deletion_in_pipeline_is_detected():
+    result = analyze_command("Get-ChildItem C:\\Temp -Recurse | Remove-Item")
+    assert result["verdict"] == "HIGH"
+    assert result["mitre"] == "Review required"
