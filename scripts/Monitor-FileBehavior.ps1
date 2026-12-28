@@ -84,7 +84,6 @@ try {
 }
 finally {
     $watcher.EnableRaisingEvents = $false
-    $watcher.Dispose()
     foreach ($subscription in @($created, $changed, $deleted, $renamed, $watcherError)) {
         if ($null -ne $subscription) {
             Unregister-Event -SubscriptionId $subscription.SubscriptionId -ErrorAction SilentlyContinue
@@ -93,4 +92,5 @@ finally {
             }
         }
     }
+    $watcher.Dispose()
 }
