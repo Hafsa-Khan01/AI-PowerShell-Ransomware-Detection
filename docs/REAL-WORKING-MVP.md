@@ -6,7 +6,7 @@ This feature branch adds a defensive local telemetry path to the existing React 
 
 - PowerShell telemetry reads existing Event ID 4104 records when the authorized test system has Script Block Logging enabled.
 - File behavior telemetry observes file metadata under a folder you explicitly choose. It does not read file contents, encrypt/decrypt files, delete files, or stop processes.
-- Mass-change detection uses a simple threshold: 20 file events in 60 seconds or 8 events with selected suspicious extensions (`.locked`, `.encrypted`, `.crypt`, `.crypto`, `.ryk`, `.enc`). This is a triage signal, not proof of ransomware.
+- Mass-change detection uses a simple threshold: 20 file events in 60 seconds or 8 events with selected suspicious extensions (`.locked`, `.encrypted`, `.crypt`, `.crypto`, `.ryk`, `.enc`). When the threshold is reached, the API promotes all events from that computer in the 60-second window to the same incident severity so the timeline shows the full burst. This is a triage signal, not proof of ransomware.
 - Ingestion timestamps must be ISO-8601 values with an explicit timezone; the API normalizes them to UTC before persistence so the incident timeline sorts consistently.
 - ML baseline trains a character n-gram TF-IDF + logistic regression model on a small synthetic dataset. It is an educational pipeline demonstration, not a validated ransomware classifier.
 - Investigation provides a combined timeline and JSON evidence export.
@@ -58,7 +58,7 @@ $env:SENTINELPS_API_TOKEN = '<same token as the API>'
 .\\scripts\\Monitor-FileBehavior.ps1 -MonitorPath 'C:\\SentinelPS-Lab'
 ~~~
 
-This watches metadata under the selected folder recursively. Use only a lab folder with non-sensitive files. It reports path, extension, size and event type, not file contents. Stop with Ctrl+C. The heuristic may generate false positives or miss real attacks; do not use it as a replacement for endpoint security software.
+This watches metadata under the selected folder recursively. Use only a lab folder with non-sensitive files. It reports path, extension, size and event type, not file contents. Transient API submission failures are retried up to three times; watcher errors are surfaced because buffer overflow can mean events were missed and a manual rescan is required. Stop with Ctrl+C. The heuristic may generate false positives or miss real attacks; do not use it as a replacement for endpoint security software.
 
 ## 5. Train and evaluate the educational ML baseline
 
