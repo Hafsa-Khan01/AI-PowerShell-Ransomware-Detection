@@ -1,4 +1,7 @@
 import os
+import sqlite3
+
+import pytest
 
 os.environ["SENTINELPS_API_TOKEN"] = "test-token"
 
@@ -124,3 +127,30 @@ def test_ml_endpoint_handles_corrupt_model_artifact(tmp_path, monkeypatch):
     response = client.post("/api/ml/analyze", headers=AUTH, json={"command": "Get-Service"})
     assert response.status_code == 503
     assert "could not be loaded" in response.json()["detail"]
+
+
+
+def test_database_context_closes_connection(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "connection-lifecycle.db")
+    with main.database() as connection:
+        assert connection.execute("SELECT 1").fetchone()[0] == 1
+    with pytest.raises(sqlite3.ProgrammingError):
+        connection.execute("SELECT 1")
+
+
+def test_database_context_rolls_back_failed_transaction(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "rollback-test.db")
+    with pytest.raises(RuntimeError):
+        with main.database() as connection:
+            connection.execute(
+                "INSERT INTO endpoint_events "
+                "(source_event_id,timestamp,computer,username,windows_event_id,command_text,score,verdict,category,technique,mitre,details,indicators_json,received_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                ("ROLLBACK:1", "2026-10-23T12:00:00+00:00", "TESTPC", "tester", 4104, "Get-Service", 5, "BENIGN", "LOW", "None", "—", "test", "[]", "2026-10-23T12:00:00+00:00"),
+            )
+            raise RuntimeError("force rollback")
+    with main.database() as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM endpoint_events WHERE source_event_id='ROLLBACK:1'"
+        ).fetchone()[0]
+    assert count == 0
