@@ -47,7 +47,7 @@ $env:SENTINELPS_API_TOKEN = '<same token as the API>'
 .\\scripts\\Collect-SentinelPS.ps1 -SinceMinutes 15
 ~~~
 
-To poll periodically, add -Watch -PollSeconds 15. The collector only reads existing Event ID 4104 records from Microsoft-Windows-PowerShell/Operational; it does not create attack activity. It truncates unusually large script-block messages to the API's 100,000-character field limit and submits at most 100 records per API request. If any batch fails, the collector does not advance its record cursor and retries those records on the next poll; already accepted records are safely deduplicated by the API.
+To poll periodically, add -Watch -PollSeconds 15. The collector only reads existing Event ID 4104 records from Microsoft-Windows-PowerShell/Operational; it does not create attack activity. It truncates unusually large script-block messages to the API's 100,000-character field limit and submits at most 100 records per API request. If any batch fails, the collector does not advance its record cursor; with `-Watch` enabled it retries those records on the next poll, otherwise rerun the collector. Already accepted records are safely deduplicated by the API.
 
 ## 4. Monitor file-change metadata in a lab folder
 
