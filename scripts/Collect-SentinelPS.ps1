@@ -29,9 +29,13 @@ while ($true) {
     $events = @()
     $records = @()
     try {
-        $records = @(Get-WinEvent -FilterHashtable @{ LogName = $logName; Id = 4104; StartTime = $startTime } -ErrorAction Stop |
-            Where-Object { $_.RecordId -gt $lastRecordId } |
+        $recentRecords = @(Get-WinEvent -FilterHashtable @{ LogName = $logName; Id = 4104; StartTime = $startTime } -ErrorAction Stop |
             Sort-Object RecordId)
+        if ($recentRecords.Count -gt 0 -and [long]$recentRecords[-1].RecordId -lt $lastRecordId) {
+            Write-Warning 'The PowerShell Operational log record ID moved backwards. Resetting the in-memory cursor after a log clear or recreation.'
+            $lastRecordId = 0
+        }
+        $records = @($recentRecords | Where-Object { $_.RecordId -gt $lastRecordId })
     } catch {
         if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') {
             $records = @()
@@ -47,7 +51,7 @@ while ($true) {
             $commandText = $commandText.Substring(0, 99980) + '... [TRUNCATED]'
         }
         $events += @{
-            source_event_id = "${computer}:$($record.RecordId)"
+            source_event_id = "${computer}:$($record.RecordId):$($record.TimeCreated.ToUniversalTime().Ticks)"
             timestamp = $record.TimeCreated.ToUniversalTime().ToString('o')
             computer = $computer
             username = if ($record.UserId) { [string]$record.UserId } else { 'unknown' }
