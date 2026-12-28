@@ -182,8 +182,10 @@ function App() {
         fetch(`${base}/api/events?limit=100`, { headers }),
         fetch(`${base}/api/incidents?limit=100`, { headers }),
       ])
-      if (summaryResponse.status === 401 || eventsResponse.status === 401 || incidentsResponse.status === 401) throw new Error('Token rejected. Check the token used to start the API.')
-      if (!summaryResponse.ok || !eventsResponse.ok || !incidentsResponse.ok) throw new Error('API request failed')
+      const protectedResponses = [summaryResponse, eventsResponse, incidentsResponse]
+      if (protectedResponses.some((response) => response.status === 401)) throw new Error('Token rejected. Check the token used to start the API.')
+      if (protectedResponses.some((response) => response.status === 503)) throw new Error('Protected API is unavailable. Set SENTINELPS_API_TOKEN in the backend terminal and restart the API.')
+      if (protectedResponses.some((response) => !response.ok)) throw new Error('API request failed')
       const summary = await summaryResponse.json()
       const payload = await eventsResponse.json()
       const incidentPayload = await incidentsResponse.json()
