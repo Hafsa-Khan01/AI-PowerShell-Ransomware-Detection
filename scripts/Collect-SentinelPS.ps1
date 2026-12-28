@@ -67,7 +67,7 @@ while ($true) {
                 $totalDuplicates += [int]$response.duplicates
             } catch {
                 $ingestSucceeded = $false
-                Write-Warning "API ingest failed. The collector will retry these records on the next poll. $($_.Exception.Message)"
+                Write-Warning "API ingest failed. The cursor was not advanced; rerun the collector or keep -Watch enabled to retry. $($_.Exception.Message)"
                 break
             }
         }
