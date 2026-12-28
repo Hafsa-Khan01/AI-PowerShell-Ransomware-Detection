@@ -157,9 +157,9 @@ def test_database_context_rolls_back_failed_transaction(tmp_path, monkeypatch):
 
 
 
-def test_summary_includes_powerShell_and_file_behavior_metrics(tmp_path, monkeypatch):
+def test_summary_includes_powershell_and_file_behavior_metrics(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "summary-test.db")
-    powerShell_event = {
+    powershell_event = {
         "source_event_id": "SUMMARYPC:4104-1",
         "timestamp": "2026-10-23T12:00:00Z",
         "computer": "SUMMARYPC",
