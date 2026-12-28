@@ -26,7 +26,7 @@ $sendEvent = {
             try { $size = (Get-Item -LiteralPath $FullPath -ErrorAction Stop).Length } catch { $size = 0 }
         }
         $payload = @{
-            source_event_id = "$env:COMPUTERNAME:$([guid]::NewGuid().ToString('N'))"
+            source_event_id = "${env:COMPUTERNAME}:$([guid]::NewGuid().ToString('N'))"
             timestamp = [DateTime]::UtcNow.ToString('o')
             computer = $env:COMPUTERNAME
             event_type = $EventType
