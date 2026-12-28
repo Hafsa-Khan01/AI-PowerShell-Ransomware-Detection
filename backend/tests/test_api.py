@@ -209,3 +209,26 @@ def test_incident_timeline_sorts_legacy_timestamp_formats_chronologically(tmp_pa
     assert response.status_code == 200
     evidence = [item["evidence"] for item in response.json()["incidents"]]
     assert evidence == ["later event", "earlier event"]
+
+
+
+def test_suspicious_extension_burst_is_critical_and_groups_the_window(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "suspicious-extension-burst.db")
+    for index in range(8):
+        event = {
+            "source_event_id": f"CRYPTPC:{index}",
+            "timestamp": f"2026-10-23T12:00:{index:02d}Z",
+            "computer": "CRYPTPC",
+            "event_type": "changed",
+            "path": f"C:/SentinelPS-Lab/sample-{index}.locked",
+            "extension": ".locked",
+            "size_bytes": 128,
+        }
+        response = client.post("/api/behavior/events", headers=AUTH, json=event)
+        assert response.status_code == 200
+
+    assert response.json()["verdict"] == "CRITICAL"
+    listing = client.get("/api/behavior/events?limit=100", headers=AUTH)
+    assert listing.status_code == 200
+    assert listing.json()["count"] == 8
+    assert all(item["verdict"] == "CRITICAL" for item in listing.json()["events"])
