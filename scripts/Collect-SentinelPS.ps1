@@ -47,7 +47,7 @@ while ($true) {
             $commandText = $commandText.Substring(0, 99980) + '... [TRUNCATED]'
         }
         $events += @{
-            source_event_id = "$computer:$($record.RecordId)"
+            source_event_id = "${computer}:$($record.RecordId)"
             timestamp = $record.TimeCreated.ToUniversalTime().ToString('o')
             computer = $computer
             username = if ($record.UserId) { [string]$record.UserId } else { 'unknown' }
