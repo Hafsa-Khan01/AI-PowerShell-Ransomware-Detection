@@ -67,3 +67,14 @@ python -m pytest -q
 This is an educational prototype, not a production EDR or complete ransomware prevention system. Rule scores are explainable heuristics. The optional ML baseline uses a tiny synthetic dataset and is not validated; its confidence is not calibrated. File-change thresholds are triage signals, not proof of ransomware. Event ID 4104 collection requires PowerShell Script Block Logging and does not observe all endpoint behavior. A low-risk result is not proof of safety.
 
 No automatic containment is implemented. Do not connect unreviewed automated response to real endpoints. Before production use, the project would need broader data collection, a rigorously evaluated model, stronger key management, deployment hardening, event retention/privacy controls, and extensive Windows integration tests.
+
+
+## Project website
+
+A separate, responsive static landing website is available in `website/`:
+
+- Open `website/index.html` directly in a browser, or serve the repository root with a static file server and visit `/website/`.
+- Styles: `website/assets/css/style.css`
+- Interactions: `website/assets/js/main.js`
+
+The landing page is intentionally separate from the existing React dashboard. It uses no PHP backend or database because it currently provides informational content and links only; the existing FastAPI service remains the application's API.
