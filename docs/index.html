@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08111f">
+  <meta name="description" content="SentinelPS is a defensive PowerShell threat detection lab for explainable command analysis and endpoint telemetry learning.">
+  <title>SentinelPS — PowerShell Threat Detection Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./assets/css/style.css">
+  <script defer src="./assets/js/main.js"></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="site-header">
+    <a class="brand" href="#home" aria-label="SentinelPS home"><span class="brand-mark">S<span>+</span></span><span>Sentinel<span class="brand-light">PS</span><small>THREAT DETECTION LAB</small></span></a>
+    <button class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false"><span></span><span></span></button>
+    <nav class="nav-links" aria-label="Main navigation">
+      <a href="#platform">Platform</a><a href="#capabilities">Capabilities</a><a href="#workflow">How it works</a><a href="#safety">Safety</a>
+      <a class="nav-cta" href="https://github.com/Hafsa-Khan01/AI-PowerShell-Ransomware-Detection" target="_blank" rel="noreferrer">View on GitHub <span>↗</span></a>
+    </nav>
+  </header>
+  <main id="home">
+    <section class="hero section-wrap">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="pulse"></span> DEFENSIVE SECURITY · POWERSHELL TELEMETRY</div>
+        <h1>See the signal.<br><span>Understand the threat.</span></h1>
+        <p class="hero-lead">An explainable PowerShell threat detection lab built to help security learners inspect suspicious command patterns, explore endpoint telemetry, and understand risk indicators.</p>
+        <div class="hero-actions"><a class="button button-primary" href="#platform">Explore the platform <span>→</span></a><a class="button button-quiet" href="https://github.com/Hafsa-Khan01/AI-PowerShell-Ransomware-Detection" target="_blank" rel="noreferrer">Explore source code ↗</a></div>
+        <div class="hero-footnote"><span class="status-dot"></span> Read-only analysis · No command execution · No automatic containment</div>
+      </div>
+      <div class="hero-visual" aria-label="Illustrative security telemetry dashboard">
+        <div class="visual-top"><div class="window-dots"><i></i><i></i><i></i></div><span> SENTINELPS / ANALYSIS OVERVIEW</span><b>LAB MODE</b></div>
+        <div class="visual-body">
+          <div class="visual-heading"><div><small>THREAT OBSERVABILITY</small><h3>Signal overview</h3></div><span class="live-label"><i></i> LOCAL VIEW</span></div>
+          <div class="metric-grid"><div class="metric"><small>RULE CATALOG</small><strong>01<span>+</span></strong><em>Explainable indicators</em></div><div class="metric"><small>TELEMETRY</small><strong>4104</strong><em>PowerShell event context</em></div></div>
+          <div class="activity-card"><div class="activity-title"><span>DETECTION WORKFLOW</span><span>ILLUSTRATIVE</span></div><div class="activity-row"><i class="activity-icon cyan">⌘</i><div><b>Command inspection</b><small>Pattern matching and context</small></div><span class="tag">ANALYZE</span></div><div class="activity-row"><i class="activity-icon violet">⌁</i><div><b>Telemetry ingestion</b><small>Existing endpoint events</small></div><span class="tag">INGEST</span></div><div class="activity-row"><i class="activity-icon amber">◇</i><div><b>Explainable triage</b><small>Indicators and risk reasoning</small></div><span class="tag">REVIEW</span></div></div>
+          <div class="visual-bottom"><span><i></i> MONITORING CONCEPT</span><span>NO LIVE DATA DISPLAYED</span></div>
+        </div>
+      </div>
+      <div class="hero-gridline"></div>
+    </section>
+    <section class="trust-strip"><div><strong>DEFENSIVE BY DESIGN</strong><span>Read-only telemetry collection</span></div><div><strong>EXPLAINABLE RULES</strong><span>Indicators with clear reasoning</span></div><div><strong>LEARNING FIRST</strong><span>Transparent prototype limitations</span></div></section>
+    <section id="platform" class="section-wrap section-block">
+      <div class="section-kicker">01 / THE PLATFORM</div><div class="section-heading"><h2>Security signals, <span>made understandable.</span></h2><p>SentinelPS brings together a browser-based analysis dashboard and an optional local API for learning-focused PowerShell threat triage.</p></div>
+      <div class="platform-grid"><article class="platform-card platform-main"><div class="card-symbol">⌘</div><div class="card-label">01 — ANALYZE</div><h3>PowerShell command analysis</h3><p>Inspect command text against explainable detection patterns. Review matched indicators, risk scoring, and relevant MITRE ATT&CK references.</p><ul><li>Pattern-based detection logic</li><li>Risk explanations and context</li><li>Browser and optional API analysis</li></ul></article><article class="platform-card"><div class="card-symbol violet">◈</div><div class="card-label">02 — COLLECT</div><h3>Endpoint telemetry</h3><p>Optionally ingest existing PowerShell Operational Event ID 4104 records from an authorized Windows lab.</p></article><article class="platform-card"><div class="card-symbol amber">⌁</div><div class="card-label">03 — OBSERVE</div><h3>File behavior signals</h3><p>Use metadata-only file event monitoring to identify bursts that may deserve investigation.</p></article></div>
+    </section>
+    <section id="capabilities" class="section-wrap section-block capabilities-section"><div class="section-kicker">02 / CAPABILITIES</div><div class="section-heading"><h2>Built around <span>clarity and context.</span></h2><p>A focused toolkit for exploring common PowerShell abuse patterns and basic endpoint telemetry workflows.</p></div>
+      <div class="capability-grid"><article><span>01</span><h3>Detection indicators</h3><p>Explore signals related to encoded execution, dynamic evaluation, defense evasion, persistence, and recovery inhibition.</p></article><article><span>02</span><h3>MITRE ATT&CK context</h3><p>Connect selected findings to technique references to support structured learning and investigation.</p></article><article><span>03</span><h3>Local event API</h3><p>Use a token-protected FastAPI service and SQLite storage for authorized lab telemetry.</p></article><article><span>04</span><h3>Incident timeline</h3><p>Review ingested event records in a unified timeline and export evidence as JSON.</p></article><article><span>05</span><h3>Optional ML baseline</h3><p>Explore a small synthetic-data baseline, clearly separated from validated production detection.</p></article><article><span>06</span><h3>Windows collection scripts</h3><p>Collect existing event records and selected file metadata with retry-aware scripts.</p></article></div>
+    </section>
+    <section id="workflow" class="section-wrap section-block workflow-section"><div class="section-kicker">03 / HOW IT WORKS</div><div class="section-heading"><h2>From raw signal <span>to reasoned review.</span></h2><p>A simple learning workflow that keeps analysis visible and human-reviewed.</p></div>
+      <div class="steps"><div class="step"><b>01</b><div><h3>Provide a sample</h3><p>Inspect command text in the dashboard or connect an authorized local telemetry source.</p></div></div><div class="step"><b>02</b><div><h3>Evaluate indicators</h3><p>Detection rules identify relevant patterns and produce an explainable risk assessment.</p></div></div><div class="step"><b>03</b><div><h3>Review the evidence</h3><p>Examine matched indicators, event context, and timeline records before drawing conclusions.</p></div></div></div>
+    </section>
+    <section id="safety" class="section-wrap safety-section"><div class="safety-icon">盾</div><div><div class="section-kicker">04 / SAFETY & TRANSPARENCY</div><h2>Analysis only. <span>Human decisions always.</span></h2><p>SentinelPS does not execute submitted commands, terminate processes, quarantine files, or automatically modify endpoints. Its rules are heuristic signals—not proof of malicious activity or a guarantee of safety.</p><div class="safety-points"><span>✓ Read-only collection approach</span><span>✓ No automated containment</span><span>✓ Prototype limitations disclosed</span></div></div></section>
+    <section class="closing-cta section-wrap"><div class="section-kicker">EXPLORE THE PROJECT</div><h2>Learn the signals.<br><span>Strengthen your analysis.</span></h2><p>Explore the source, setup instructions, and current project scope on GitHub.</p><a class="button button-primary" href="https://github.com/Hafsa-Khan01/AI-PowerShell-Ransomware-Detection" target="_blank" rel="noreferrer">Open SentinelPS on GitHub ↗</a></section>
+  </main>
+  <footer class="site-footer"><a class="brand footer-brand" href="#home"><span class="brand-mark">S<span>+</span></span><span>Sentinel<span class="brand-light">PS</span><small>THREAT DETECTION LAB</small></span></a><p>Defensive learning project · Explainable PowerShell threat analysis</p><a href="#home">Back to top ↑</a><small class="copyright">© <span id="year"></span> SentinelPS. Built for security learning.</small></footer>
+</body>
+</html>
