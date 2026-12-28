@@ -48,77 +48,65 @@ const initialLogs: LogEntry[] = [
 
 function analyzeCommand(raw: string): Finding {
   const command = raw.trim()
-  const lower = command.toLowerCase()
-  const indicators: string[] = []
-  if (!command) return { score: 0, verdict: 'BENIGN', category: 'EMPTY INPUT', technique: 'No command supplied', mitre: '—', details: 'Enter a command to run the local heuristic check.', indicators: [] }
-
-  let score = 5
-  let category = 'No known high-risk pattern'
-  let technique = 'No mapped technique'
-  let mitre = '—'
-  let details = 'No high-risk pattern matched the current demo rules.'
-
-  if (/vssadmin(?:\.exe)?/.test(lower) && /(delete\s+shadows|resize\s+shadowstorage)/.test(lower) || /delete\s+shadows/.test(lower)) {
-    score = 98; category = 'RECOVERY INHIBITION'; technique = 'Shadow copy deletion'; mitre = 'T1490'
-    details = 'Command matches a pattern commonly used to inhibit system recovery before or during ransomware activity.'
-    indicators.push('vssadmin', 'shadow-copy modification')
-  }
-  if (/wevtutil/.test(lower) && /\bcl\b|\bclear-log\b/.test(lower) || /clear-eventlog/.test(lower)) {
-    score = Math.max(score, 94); category = 'DEFENSE EVASION'; technique = 'Clear Windows event logs'; mitre = 'T1070.001'
-    details = 'Command appears to clear event logs, which may remove forensic evidence.'
-    indicators.push('event-log clearing')
-  }
-  if (/downloadstring|downloadfile|net\.webclient|invoke-webrequest|start-bitstransfer/.test(lower)) {
-    score = Math.max(score, 68); category = 'REMOTE CONTENT RETRIEVAL'; technique = 'Ingress tool transfer'; mitre = 'T1105'
-    details = 'Remote content retrieval was detected. Review the destination and execution chain; this can also be legitimate.'
-    indicators.push('network retrieval')
-  }
-  if (/\bset-mppreference\b/.test(lower) && /\bdisablerealtimemonitoring\s+\$true\b/.test(lower)) {
-    score = Math.max(score, 96); category = 'DEFENSE IMPAIRMENT'; technique = 'Disable or modify security tools'; mitre = 'T1562.001'
-    details = 'Potential attempt to disable Microsoft Defender real-time monitoring; verify administrative intent.'
-    indicators.push('Defender real-time protection disabled')
-  }
-  if (/(?:\breg(?:\.exe)?\s+add|\bnew-itemproperty|\bset-itemproperty)/.test(lower) && /\\software\\microsoft\\windows\\currentversion\\run(?:once)?\b/.test(lower)) {
-    score = Math.max(score, 82); category = 'PERSISTENCE'; technique = 'Registry Run Keys / Startup Folder'; mitre = 'T1547.001'
-    details = 'A command writes to a Windows Run or RunOnce startup key; validate the executable and change authorization.'
-    indicators.push('Run or RunOnce registry persistence')
-  }
-  if (/\bschtasks(?:\.exe)?\b/.test(lower) && /\/create\b/.test(lower)) {
-    score = Math.max(score, 78); category = 'PERSISTENCE'; technique = 'Scheduled Task'; mitre = 'T1053.005'
-    details = 'Scheduled task creation can establish persistence; inspect the task action, trigger and creator.'
-    indicators.push('scheduled task creation')
-  }
-  if (/\bcertutil(?:\.exe)?\b/.test(lower) && /-urlcache\b/.test(lower) && /-f\b/.test(lower)) {
-    score = Math.max(score, 82); category = 'REMOTE CONTENT RETRIEVAL'; technique = 'Ingress tool transfer'; mitre = 'T1105'
-    details = 'Certutil URL cache retrieval can download remote content; inspect the source and resulting file.'
-    indicators.push('certutil remote file retrieval')
-  }
-  if (/\b(start-process|invoke-expression|\biex\b)\b/.test(lower)) {
-    score = Math.max(score, 60); category = 'DYNAMIC EXECUTION'; technique = 'Command and scripting interpreter'; mitre = 'T1059.001'
-    details = 'Dynamic execution can hide intent; review the full command chain.'
-    indicators.push('dynamic execution')
-  }
-  if (/(?:-encodedcommand|\s-enc(?:\s|$)|executionpolicy\s+bypass)/.test(lower)) {
-    score = Math.max(score, 72); category = 'OBFUSCATION / POLICY BYPASS'; technique = 'Obfuscated files or information'; mitre = 'T1027'
-    details = 'Encoded or policy-bypass arguments can conceal intent. This signal alone does not prove malicious activity.'
-    indicators.push('encoded or bypass argument')
-  }
-  if (/(?:-w(?:indowstyle)?\s+hidden|-windowstyle\s+hidden)/.test(lower)) {
-    score = Math.max(score, 60); indicators.push('hidden window')
-    if (category === 'No known high-risk pattern') { category = 'SUSPICIOUS EXECUTION'; technique = 'Hidden PowerShell window'; mitre = 'Review required'; details = 'Hidden execution is suspicious in some contexts, but can be used by legitimate automation.' }
-  }
-  if (/\b(remove-item|del|erase)\b/.test(lower) && /-recurse|\\windows\\|\\system32\\/.test(lower)) {
-    score = Math.max(score, 75); category = 'DESTRUCTIVE FILE OPERATION'; technique = 'Potential file deletion'; mitre = 'Review required'
-    details = 'A deletion command targets a potentially sensitive path or recursive scope. Validate before execution.'
-    indicators.push('recursive or sensitive-path deletion')
+  if (!command) {
+    return {
+      score: 0,
+      verdict: 'BENIGN',
+      category: 'EMPTY INPUT',
+      technique: 'No command supplied',
+      mitre: '—',
+      details: 'No command text was supplied for analysis.',
+      indicators: [],
+    }
   }
 
+  const rules: Array<{
+    pattern: RegExp
+    score: number
+    category: string
+    technique: string
+    mitre: string
+    details: string
+    indicator: string
+  }> = [
+    { pattern: /\bvssadmin(?:\.exe)?\b.*(?:\bdelete\s+shadows\b|\bresize\s+shadowstorage\b)|\bwmic\b.*shadowcopy.*delete/i, score: 98, category: 'RECOVERY INHIBITION', technique: 'Shadow copy deletion', mitre: 'T1490', details: 'Potential attempt to inhibit recovery by deleting shadow copies.', indicator: 'shadow-copy deletion' },
+    { pattern: /\bwevtutil(?:\.exe)?\b.*\b(cl|clear-log)\b|\bclear-eventlog\b/i, score: 94, category: 'DEFENSE EVASION', technique: 'Clear Windows event logs', mitre: 'T1070.001', details: 'Potential event-log clearing that may remove forensic evidence.', indicator: 'event-log clearing' },
+    { pattern: /\bset-mppreference\b.*\bDisableRealtimeMonitoring\s+\$true\b/i, score: 96, category: 'DEFENSE IMPAIRMENT', technique: 'Disable or modify security tools', mitre: 'T1562.001', details: 'Potential attempt to disable Microsoft Defender real-time monitoring; verify administrative intent.', indicator: 'Defender real-time protection disabled' },
+    { pattern: /\b(reg(?:\.exe)?\s+add|new-itemproperty|set-itemproperty)\b.*\\software\\microsoft\\windows\\currentversion\\run(?:once)?\b/i, score: 82, category: 'PERSISTENCE', technique: 'Registry Run Keys / Startup Folder', mitre: 'T1547.001', details: 'A command writes to a Windows Run or RunOnce startup key; validate the executable and change authorization.', indicator: 'Run or RunOnce registry persistence' },
+    { pattern: /\bschtasks(?:\.exe)?\b.*\/create\b/i, score: 78, category: 'PERSISTENCE', technique: 'Scheduled Task', mitre: 'T1053.005', details: 'Scheduled task creation can establish persistence; inspect the task action, trigger and creator.', indicator: 'scheduled task creation' },
+    { pattern: /\bcertutil(?:\.exe)?\b.*\-urlcache\b.*\-f\b/i, score: 82, category: 'REMOTE CONTENT RETRIEVAL', technique: 'Ingress tool transfer', mitre: 'T1105', details: 'Certutil URL cache retrieval can download remote content; inspect the source and resulting file.', indicator: 'certutil remote file retrieval' },
+    { pattern: /\b(downloadstring|downloadfile|invoke-webrequest|start-bitstransfer)\b|net\.webclient/i, score: 68, category: 'REMOTE CONTENT RETRIEVAL', technique: 'Ingress tool transfer', mitre: 'T1105', details: 'Remote content retrieval can be legitimate; inspect destination and execution context.', indicator: 'remote content retrieval' },
+    { pattern: /-encodedcommand|(?:^|\s)-enc(?:\s|$)|executionpolicy\s+bypass/i, score: 72, category: 'OBFUSCATION / POLICY BYPASS', technique: 'Obfuscated files or information', mitre: 'T1027', details: 'Encoded or policy-bypass arguments merit review but are not proof of malware.', indicator: 'encoded or bypass argument' },
+    { pattern: /\b(start-process|invoke-expression|\biex\b)\b/i, score: 60, category: 'DYNAMIC EXECUTION', technique: 'Command and scripting interpreter', mitre: 'T1059.001', details: 'Dynamic execution can hide intent; review the full command chain.', indicator: 'dynamic execution' },
+    { pattern: /(?=.*\b(remove-item|del|erase)\b)(?=.*(?:-recurse|\\windows\\|\\system32\\))/is, score: 75, category: 'DESTRUCTIVE FILE OPERATION', technique: 'Potential file deletion', mitre: 'Review required', details: 'Recursive deletion or deletion of a sensitive path needs investigation.', indicator: 'recursive or sensitive-path deletion' },
+    { pattern: /-windowstyle\s+hidden|(?:^|\s)-w\s+hidden/i, score: 60, category: 'SUSPICIOUS EXECUTION', technique: 'Hidden PowerShell window', mitre: 'Review required', details: 'Hidden execution is suspicious in some contexts, but also has legitimate uses.', indicator: 'hidden window' },
+  ]
+
+  const matches = rules.filter((rule) => rule.pattern.test(command))
+  if (matches.length === 0) {
+    return {
+      score: 5,
+      verdict: 'BENIGN',
+      category: 'LOW-RISK / UNMATCHED',
+      technique: 'No mapped technique',
+      mitre: '—',
+      details: 'No configured rule matched. This is not proof that the command is safe.',
+      indicators: [],
+    }
+  }
+
+  const strongest = matches.reduce((best, current) => current.score > best.score ? current : best)
+  const score = Math.max(...matches.map((rule) => rule.score))
   const verdict: Verdict = score >= 90 ? 'CRITICAL' : score >= 60 ? 'HIGH' : 'BENIGN'
-  if (verdict === 'BENIGN' && indicators.length === 0) {
-    score = Math.min(score, 15)
-    category = 'LOW-RISK / UNMATCHED'
+  return {
+    score,
+    verdict,
+    category: strongest.category,
+    technique: strongest.technique,
+    mitre: strongest.mitre,
+    details: [...new Set(matches.map((rule) => rule.details))].join(' '),
+    indicators: [...new Set(matches.map((rule) => rule.indicator))],
   }
-  return { score, verdict, category, technique, mitre, details, indicators: [...new Set(indicators)] }
 }
 
 function timeNow() {
