@@ -12,7 +12,7 @@ SentinelPS is a defensive learning project for explainable PowerShell risk analy
 - Metadata-only file-change monitor with a simple mass-change triage heuristic for an explicitly selected lab folder.
 - Optional scikit-learn text baseline with a reproducible training/evaluation script and a clearly labeled synthetic dataset.
 - Unified incident timeline with JSON evidence export; demo sample rows and Windows event records are labeled separately.
-- Unit tests for the detector and basic API authorization/analysis behavior.
+- Regression tests for detector rules, API authorization, timestamp normalization, SQLite transaction lifecycle, unified summaries, incident ordering, and file-change burst escalation.
 - Explicit UI warning that analyzed commands are never executed and that response is not automatic.
 
 ## Quick start: dashboard
@@ -45,7 +45,7 @@ Keep the API terminal open. Visit `http://127.0.0.1:8000/health`. In the dashboa
 
 For detailed setup, authorization requirements, Event ID 4104 policy considerations, file metadata monitoring and ML baseline training, see [docs/REAL-WORKING-MVP.md](docs/REAL-WORKING-MVP.md).
 
-The collector reads existing logs only. It does not execute suspicious commands, kill processes, quarantine files, or modify the operating system.
+The collector reads existing logs only, retries failed batches without advancing its cursor, and detects record-ID resets after an event-log clear or recreation. The file monitor retries transient API failures and warns if the watcher reports missed events. Neither script executes suspicious commands, kills processes, quarantines files, or modifies the operating system.
 
 ## Validate
 
