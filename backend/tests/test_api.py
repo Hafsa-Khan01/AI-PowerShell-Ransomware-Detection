@@ -183,3 +183,24 @@ def test_summary_includes_powershell_and_file_behavior_metrics(tmp_path, monkeyp
     assert summary["total"] == 1
     assert summary["file_behavior"]["total"] == 1
     assert summary["file_behavior"]["benign"] == 1
+
+
+
+def test_incident_timeline_sorts_legacy_timestamp_formats_chronologically(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "legacy-timeline.db")
+    with main.database() as connection:
+        rows = [
+            ("LEGACY:1", "2026-10-23T12:00:00Z", "LEGACYPC", "tester", 4104, "earlier event", 5, "BENIGN", "LOW", "None", "—", "legacy timestamp", "[]", "2026-10-23T12:00:00+00:00"),
+            ("LEGACY:2", "2026-10-23T12:30:00+00:00", "LEGACYPC", "tester", 4104, "later event", 5, "BENIGN", "LOW", "None", "—", "normalized timestamp", "[]", "2026-10-23T12:30:00+00:00"),
+        ]
+        connection.executemany(
+            "INSERT INTO endpoint_events "
+            "(source_event_id,timestamp,computer,username,windows_event_id,command_text,score,verdict,category,technique,mitre,details,indicators_json,received_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            rows,
+        )
+
+    response = client.get("/api/incidents", headers=AUTH)
+    assert response.status_code == 200
+    evidence = [item["evidence"] for item in response.json()["incidents"]]
+    assert evidence == ["later event", "earlier event"]
