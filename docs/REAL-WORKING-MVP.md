@@ -36,7 +36,7 @@ npm ci
 npm run dev
 ~~~
 
-Open the Vite URL printed by the terminal. In the Connect real endpoint telemetry panel, enter http://127.0.0.1:8000 and the token from the API terminal, then choose Connect & load events. The dashboard distinguishes sample fixtures from Windows Event Log data. The Incident Timeline tab combines PowerShell records and file metadata events received by the API.
+Open the Vite URL printed by the terminal. In the Connect real endpoint telemetry panel, enter http://127.0.0.1:8000 and the token from the API terminal, then choose Connect & load events. The dashboard distinguishes sample fixtures from Windows Event Log data. In the Command Evaluator, use **Analyze locally** for the browser rules or **Analyze with API** to send the command text to the protected FastAPI `/api/analyze` endpoint; the backend analyzes text only and never executes it. The Incident Timeline tab combines PowerShell records and file metadata events received by the API.
 
 ## 3. Collect PowerShell events
 
