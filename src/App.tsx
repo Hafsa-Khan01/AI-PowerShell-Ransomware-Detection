@@ -6,6 +6,7 @@ type LogEntry = {
   id: string
   timestamp: string
   pid: number
+  context?: string
   user: string
   command: string
   score: number
@@ -13,7 +14,7 @@ type LogEntry = {
   mitre: string
   action: string
   details: string
-  source?: 'DEMO SAMPLE' | 'WINDOWS EVENT LOG'
+  source?: 'DEMO SAMPLE' | 'WINDOWS EVENT LOG' | 'LOCAL API ANALYSIS'
 }
 type Incident = { id: number; timestamp: string; computer: string; source: string; verdict: string; score: number; explanation: string; evidence: string }
 type Finding = {
@@ -26,6 +27,29 @@ type Finding = {
   indicators: string[]
 }
 type Preset = { label: string; kind: 'threat' | 'safe'; command: string; description: string }
+
+const DETECTION_RULES: Array<{
+  pattern: RegExp
+  score: number
+  category: string
+  label: string
+  technique: string
+  mitre: string
+  details: string
+  indicator: string
+}> = [
+  { pattern: /\bvssadmin(?:\.exe)?\b.*(?:\bdelete\s+shadows\b|\bresize\s+shadowstorage\b)|\bwmic\b.*shadowcopy.*delete/i, score: 98, category: 'RECOVERY INHIBITION', label: 'Recovery inhibition', technique: 'Shadow copy deletion', mitre: 'T1490', details: 'Potential attempt to inhibit recovery by deleting shadow copies.', indicator: 'shadow-copy deletion' },
+  { pattern: /\bwevtutil(?:\.exe)?\b.*\b(cl|clear-log)\b|\bclear-eventlog\b/i, score: 94, category: 'DEFENSE EVASION', label: 'Event log clearing', technique: 'Clear Windows event logs', mitre: 'T1070.001', details: 'Potential event-log clearing that may remove forensic evidence.', indicator: 'event-log clearing' },
+  { pattern: /\bset-mppreference\b.*\bDisableRealtimeMonitoring\s+\$true\b/i, score: 96, category: 'DEFENSE IMPAIRMENT', label: 'Defender tampering', technique: 'Disable or modify security tools', mitre: 'T1562.001', details: 'Potential attempt to disable Microsoft Defender real-time monitoring; verify administrative intent.', indicator: 'Defender real-time protection disabled' },
+  { pattern: /\b(reg(?:\.exe)?\s+add|new-itemproperty|set-itemproperty)\b.*\\software\\microsoft\\windows\\currentversion\\run(?:once)?\b/i, score: 82, category: 'PERSISTENCE', label: 'Registry Run / RunOnce', technique: 'Registry Run Keys / Startup Folder', mitre: 'T1547.001', details: 'A command writes to a Windows Run or RunOnce startup key; validate the executable and change authorization.', indicator: 'Run or RunOnce registry persistence' },
+  { pattern: /\bschtasks(?:\.exe)?\b.*\/create\b/i, score: 78, category: 'PERSISTENCE', label: 'Scheduled task creation', technique: 'Scheduled Task', mitre: 'T1053.005', details: 'Scheduled task creation can establish persistence; inspect the task action, trigger and creator.', indicator: 'scheduled task creation' },
+  { pattern: /\bcertutil(?:\.exe)?\b.*\-urlcache\b.*\-f\b/i, score: 82, category: 'REMOTE CONTENT RETRIEVAL', label: 'Certutil retrieval', technique: 'Ingress tool transfer', mitre: 'T1105', details: 'Certutil URL cache retrieval can download remote content; inspect the source and resulting file.', indicator: 'certutil remote file retrieval' },
+  { pattern: /\b(downloadstring|downloadfile|invoke-webrequest|start-bitstransfer)\b|net\.webclient/i, score: 68, category: 'REMOTE CONTENT RETRIEVAL', label: 'Remote content retrieval', technique: 'Ingress tool transfer', mitre: 'T1105', details: 'Remote content retrieval can be legitimate; inspect destination and execution context.', indicator: 'remote content retrieval' },
+  { pattern: /-encodedcommand|(?:^|\s)-enc(?:\s|$)|executionpolicy\s+bypass/i, score: 72, category: 'OBFUSCATION / POLICY BYPASS', label: 'Encoded / bypass arguments', technique: 'Obfuscated files or information', mitre: 'T1027', details: 'Encoded or policy-bypass arguments merit review but are not proof of malware.', indicator: 'encoded or bypass argument' },
+  { pattern: /\b(start-process|invoke-expression|\biex\b)\b/i, score: 60, category: 'DYNAMIC EXECUTION', label: 'Dynamic execution', technique: 'Command and scripting interpreter', mitre: 'T1059.001', details: 'Dynamic execution can hide intent; review the full command chain.', indicator: 'dynamic execution' },
+  { pattern: /(?=.*\b(remove-item|del|erase)\b)(?=.*(?:-recurse|\\windows\\|\\system32\\))/is, score: 75, category: 'DESTRUCTIVE FILE OPERATION', label: 'Recursive / sensitive deletion', technique: 'Potential file deletion', mitre: 'Review required', details: 'Recursive deletion or deletion of a sensitive path needs investigation.', indicator: 'recursive or sensitive-path deletion' },
+  { pattern: /-windowstyle\s+hidden|(?:^|\s)-w\s+hidden/i, score: 60, category: 'SUSPICIOUS EXECUTION', label: 'Hidden execution', technique: 'Hidden PowerShell window', mitre: 'Review required', details: 'Hidden execution is suspicious in some contexts, but also has legitimate uses.', indicator: 'hidden window' },
+]
 
 const presets: Preset[] = [
   { label: 'Shadow copy deletion', kind: 'threat', command: 'vssadmin.exe delete shadows /all /quiet', description: 'Recovery inhibition behavior often associated with ransomware.' },
@@ -47,52 +71,45 @@ const initialLogs: LogEntry[] = [
 
 function analyzeCommand(raw: string): Finding {
   const command = raw.trim()
-  const lower = command.toLowerCase()
-  const indicators: string[] = []
-  if (!command) return { score: 0, verdict: 'BENIGN', category: 'EMPTY INPUT', technique: 'No command supplied', mitre: '—', details: 'Enter a command to run the local heuristic check.', indicators: [] }
-
-  let score = 4
-  let category = 'No known high-risk pattern'
-  let technique = 'No mapped technique'
-  let mitre = '—'
-  let details = 'No high-risk pattern matched the current demo rules.'
-
-  if (/vssadmin(?:\.exe)?/.test(lower) && /(delete\s+shadows|resize\s+shadowstorage)/.test(lower) || /delete\s+shadows/.test(lower)) {
-    score = 98; category = 'RECOVERY INHIBITION'; technique = 'Shadow copy deletion'; mitre = 'T1490'
-    details = 'Command matches a pattern commonly used to inhibit system recovery before or during ransomware activity.'
-    indicators.push('vssadmin', 'shadow-copy modification')
-  }
-  if (/wevtutil/.test(lower) && /\bcl\b|\bclear-log\b/.test(lower) || /clear-eventlog/.test(lower)) {
-    score = Math.max(score, 96); category = 'DEFENSE EVASION'; technique = 'Clear Windows event logs'; mitre = 'T1070.001'
-    details = 'Command appears to clear event logs, which may remove forensic evidence.'
-    indicators.push('event-log clearing')
-  }
-  if (/downloadstring|downloadfile|net\.webclient|invoke-webrequest|start-bitstransfer/.test(lower)) {
-    score = Math.max(score, 87); category = 'REMOTE CONTENT RETRIEVAL'; technique = 'Ingress tool transfer'; mitre = 'T1105'
-    details = 'Remote content retrieval was detected. Review the destination and execution chain; this can also be legitimate.'
-    indicators.push('network retrieval')
-  }
-  if (/(?:-encodedcommand|\s-enc(?:\s|$)|executionpolicy\s+bypass)/.test(lower)) {
-    score = Math.max(score, 82); category = 'OBFUSCATION / POLICY BYPASS'; technique = 'Obfuscated files or information'; mitre = 'T1027'
-    details = 'Encoded or policy-bypass arguments can conceal intent. This signal alone does not prove malicious activity.'
-    indicators.push('encoded or bypass argument')
-  }
-  if (/(?:-w(?:indowstyle)?\s+hidden|-windowstyle\s+hidden)/.test(lower)) {
-    score = Math.max(score, 65); indicators.push('hidden window')
-    if (category === 'No known high-risk pattern') { category = 'SUSPICIOUS EXECUTION'; technique = 'Hidden PowerShell window'; mitre = 'Review required'; details = 'Hidden execution is suspicious in some contexts, but can be used by legitimate automation.' }
-  }
-  if (/\b(remove-item|del|erase)\b/.test(lower) && /-recurse|\\windows\\|\\system32\\/.test(lower)) {
-    score = Math.max(score, 72); category = 'DESTRUCTIVE FILE OPERATION'; technique = 'Potential file deletion'; mitre = 'Review required'
-    details = 'A deletion command targets a potentially sensitive path or recursive scope. Validate before execution.'
-    indicators.push('recursive or sensitive-path deletion')
+  if (!command) {
+    return {
+      score: 0,
+      verdict: 'BENIGN',
+      category: 'EMPTY INPUT',
+      technique: 'No command supplied',
+      mitre: '—',
+      details: 'No command text was supplied for analysis.',
+      indicators: [],
+    }
   }
 
+
+
+  const matches = DETECTION_RULES.filter((rule) => rule.pattern.test(command))
+  if (matches.length === 0) {
+    return {
+      score: 5,
+      verdict: 'BENIGN',
+      category: 'LOW-RISK / UNMATCHED',
+      technique: 'No mapped technique',
+      mitre: '—',
+      details: 'No configured rule matched. This is not proof that the command is safe.',
+      indicators: [],
+    }
+  }
+
+  const strongest = matches.reduce((best, current) => current.score > best.score ? current : best)
+  const score = Math.max(...matches.map((rule) => rule.score))
   const verdict: Verdict = score >= 90 ? 'CRITICAL' : score >= 60 ? 'HIGH' : 'BENIGN'
-  if (verdict === 'BENIGN' && indicators.length === 0) {
-    score = Math.min(score, 15)
-    category = 'LOW-RISK / UNMATCHED'
+  return {
+    score,
+    verdict,
+    category: strongest.category,
+    technique: strongest.technique,
+    mitre: strongest.mitre,
+    details: [...new Set(matches.map((rule) => rule.details))].join(' '),
+    indicators: [...new Set(matches.map((rule) => rule.indicator))],
   }
-  return { score, verdict, category, technique, mitre, details, indicators: [...new Set(indicators)] }
 }
 
 function timeNow() {
@@ -111,7 +128,9 @@ function App() {
   const [apiToken, setApiToken] = useState('')
   const [apiStatus, setApiStatus] = useState('Not connected')
   const [apiBusy, setApiBusy] = useState(false)
-  const [apiSummary, setApiSummary] = useState<{total:number;critical:number;high:number;benign:number} | null>(null)
+  const [backendAnalysisBusy, setBackendAnalysisBusy] = useState(false)
+  const [backendAnalysisStatus, setBackendAnalysisStatus] = useState('Optional: enter the API bearer token to analyze with the backend rules.')
+  const [apiSummary, setApiSummary] = useState<{total:number;critical:number;high:number;benign:number;file_behavior:{total:number;critical:number;high:number;benign:number}} | null>(null)
   const [incidents, setIncidents] = useState<Incident[]>([])
   const [mlCommand, setMlCommand] = useState('Get-Service')
   const [mlStatus, setMlStatus] = useState('Train the optional baseline model on the backend to enable ML analysis.')
@@ -163,8 +182,10 @@ function App() {
         fetch(`${base}/api/events?limit=100`, { headers }),
         fetch(`${base}/api/incidents?limit=100`, { headers }),
       ])
-      if (summaryResponse.status === 401 || eventsResponse.status === 401 || incidentsResponse.status === 401) throw new Error('Token rejected. Check the token used to start the API.')
-      if (!summaryResponse.ok || !eventsResponse.ok || !incidentsResponse.ok) throw new Error('API request failed')
+      const protectedResponses = [summaryResponse, eventsResponse, incidentsResponse]
+      if (protectedResponses.some((response) => response.status === 401)) throw new Error('Token rejected. Check the token used to start the API.')
+      if (protectedResponses.some((response) => response.status === 503)) throw new Error('Protected API is unavailable. Set SENTINELPS_API_TOKEN in the backend terminal and restart the API.')
+      if (protectedResponses.some((response) => !response.ok)) throw new Error('API request failed')
       const summary = await summaryResponse.json()
       const payload = await eventsResponse.json()
       const incidentPayload = await incidentsResponse.json()
@@ -176,7 +197,8 @@ function App() {
       }) => ({
         id: `API-${event.id}`,
         timestamp: event.timestamp,
-        pid: event.windows_event_id,
+        pid: 0,
+        context: `Windows Event ID ${event.windows_event_id}`,
         user: `${event.computer}\\\\${event.username}`,
         command: event.command_text,
         score: event.score,
@@ -193,6 +215,53 @@ function App() {
       setApiStatus(error instanceof Error ? error.message : 'Connection failed')
     } finally {
       setApiBusy(false)
+    }
+  }
+
+  const runBackendAnalysis = async () => {
+    const base = apiBase.trim().replace(/\/$/, '')
+    const token = apiToken.trim()
+    if (!base || !token) {
+      setBackendAnalysisStatus('Enter the local API URL and bearer token first.')
+      return
+    }
+
+    setBackendAnalysisBusy(true)
+    setBackendAnalysisStatus('Sending command text to the local API for analysis…')
+    try {
+      const response = await fetch(base + '/api/analyze', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ command: commandInput }),
+      })
+      const payload = await response.json() as { detail?: string; finding?: Finding }
+      if (!response.ok || !payload.finding) throw new Error(payload.detail || 'Backend analysis failed')
+
+      const finding = payload.finding
+      setResult(finding)
+      const isThreat = finding.verdict !== 'BENIGN'
+      const entry: LogEntry = {
+        id: 'API-ANALYSIS-' + Date.now(),
+        timestamp: timeNow(),
+        pid: 0,
+        context: 'Rule engine analysis · no process context',
+        user: 'LOCAL API / RULE ENGINE',
+        command: commandInput.trim() || '(empty input)',
+        score: finding.score,
+        verdict: finding.verdict,
+        mitre: finding.mitre,
+        action: isThreat ? 'ALERT · REVIEW' : 'MONITOR ONLY',
+        details: finding.details,
+        source: 'LOCAL API ANALYSIS',
+      }
+      setLogs((previous) => [entry, ...previous].slice(0, 100))
+      setBackendAnalysisStatus('Backend analysis complete · ' + finding.verdict + ' · score ' + finding.score)
+      setNotice('The local FastAPI rule engine analyzed the text. No command was executed.')
+      setActiveTab('evaluator')
+    } catch (error) {
+      setBackendAnalysisStatus(error instanceof Error ? error.message : 'Backend analysis failed')
+    } finally {
+      setBackendAnalysisBusy(false)
     }
   }
 
@@ -273,7 +342,7 @@ function App() {
               <button className="primary-btn" onClick={connectLocalApi} disabled={apiBusy}>{apiBusy ? 'Connecting…' : 'Connect & load events'}</button>
             </div>
             <div className="api-status-line"><span className={apiStatus.startsWith('Connected') ? 'api-status-dot connected' : 'api-status-dot'} />{apiStatus}</div>
-            {apiSummary && <div className="api-summary"><span>Persisted events <b>{apiSummary.total}</b></span><span>Critical <b>{apiSummary.critical}</b></span><span>High <b>{apiSummary.high}</b></span><span>Low-risk <b>{apiSummary.benign}</b></span></div>}
+            {apiSummary && <div className="api-summary"><span>PowerShell events <b>{apiSummary.total}</b></span><span>PS critical <b>{apiSummary.critical}</b></span><span>PS high <b>{apiSummary.high}</b></span><span>File events <b>{apiSummary.file_behavior.total}</b></span><span>File alerts <b>{apiSummary.file_behavior.critical + apiSummary.file_behavior.high}</b></span></div>}
             <p className="api-help">Run the local FastAPI service and read-only Windows collector from the setup guide. Connecting replaces the sample telemetry list with records stored by your local API. This dashboard never executes analyzed commands or blocks processes.</p>
           </div>
         </section>
@@ -281,14 +350,21 @@ function App() {
         {activeTab === 'evaluator' && (
           <div className="content-grid">
             <section className="panel command-panel">
-              <PanelHeader eyebrow="01 / INPUT" title="Command evaluator" meta="LOCAL HEURISTICS" />
+              <PanelHeader eyebrow="01 / INPUT" title="Command evaluator" meta="BROWSER / API RULES" />
               <div className="panel-body">
                 <label htmlFor="command" className="field-label">PowerShell command line</label>
                 <div className="terminal-input">
                   <div className="terminal-top"><span className="terminal-lights"><i /><i /><i /></span><span>PS · COMMAND INSPECTOR</span><span className="terminal-live">READY</span></div>
                   <div className="input-wrap"><span className="prompt">PS&gt;</span><textarea id="command" value={commandInput} onChange={(event) => setCommandInput(event.target.value)} rows={4} placeholder="Paste a PowerShell command for analysis…" spellCheck={false} /></div>
                 </div>
-                <div className="input-actions"><span className="muted">{commandInput.length} characters</span><button className="primary-btn" onClick={() => runAnalysis()}><span>⌕</span> Analyze command</button></div>
+                <div className="input-actions">
+                  <span className="muted">{commandInput.length} characters</span>
+                  <div className="analysis-actions">
+                    <button className="primary-btn" onClick={() => runAnalysis()}><span>⌕</span> Analyze locally</button>
+                    <button className="secondary-btn" onClick={runBackendAnalysis} disabled={backendAnalysisBusy || !apiToken.trim()}>{backendAnalysisBusy ? 'Analyzing…' : 'Analyze with API'}</button>
+                  </div>
+                </div>
+                <p className="analysis-api-status" role="status">{backendAnalysisStatus}</p>
                 <div className="section-divider"><span>QUICK TEST CASES</span><i /></div>
                 <div className="preset-list">
                   {presets.map((preset) => (
@@ -335,7 +411,7 @@ function App() {
           <section className="panel">
             <PanelHeader eyebrow="LIVE SESSION / EVENTS" title="Telemetry & response log" meta={`${filteredLogs.length} EVENTS`} />
             <div className="table-tools"><div className="filter-group">{(['ALL', 'CRITICAL', 'HIGH', 'BENIGN'] as const).map((value) => <button key={value} onClick={() => setFilter(value)} className={`filter-btn ${filter === value ? 'selected' : ''}`}>{value}</button>)}</div><button className="secondary-btn" onClick={() => { setLogs([]); setNotice('Telemetry cleared for this browser session.') }}>Clear session log</button></div>
-            <div className="table-wrap"><table><thead><tr><th>EVENT / TIME</th><th>SOURCE</th><th>COMMAND</th><th>RISK</th><th>MITRE ID</th><th>RESPONSE</th></tr></thead><tbody>{filteredLogs.map((log) => <tr key={log.id}><td><strong className="log-id">{log.id}</strong><small className="table-sub">{log.timestamp}</small></td><td><span className={log.source === 'WINDOWS EVENT LOG' ? 'source-badge source-live' : 'source-badge source-demo'}>{log.source ?? 'DEMO SAMPLE'}</span></td><td><code className="command-cell">{log.command}</code><small className="table-sub">{log.user} · PID {log.pid}</small></td><td><span className={`risk-badge ${log.verdict.toLowerCase()}`}>{log.verdict} · {log.score}</span></td><td><code>{log.mitre}</code></td><td><span className={log.verdict === 'BENIGN' ? 'action-safe' : 'action-block'}>{log.action}</span><small className="table-sub">{log.details}</small></td></tr>)}</tbody></table>{filteredLogs.length === 0 && <div className="empty-state">No events match this filter.</div>}</div>
+            <div className="table-wrap"><table><thead><tr><th>EVENT / TIME</th><th>SOURCE</th><th>COMMAND</th><th>RISK</th><th>MITRE ID</th><th>RESPONSE</th></tr></thead><tbody>{filteredLogs.map((log) => <tr key={log.id}><td><strong className="log-id">{log.id}</strong><small className="table-sub">{log.timestamp}</small></td><td><span className={log.source && log.source !== 'DEMO SAMPLE' ? 'source-badge source-live' : 'source-badge source-demo'}>{log.source ?? 'DEMO SAMPLE'}</span></td><td><code className="command-cell">{log.command}</code><small className="table-sub">{log.user} · {log.context ?? (log.pid > 0 ? `PID ${log.pid}` : 'NO PROCESS CONTEXT')}</small></td><td><span className={`risk-badge ${log.verdict.toLowerCase()}`}>{log.verdict} · {log.score}</span></td><td><code>{log.mitre}</code></td><td><span className={log.verdict === 'BENIGN' ? 'action-safe' : 'action-block'}>{log.action}</span><small className="table-sub">{log.details}</small></td></tr>)}</tbody></table>{filteredLogs.length === 0 && <div className="empty-state">No events match this filter.</div>}</div>
           </section>
         )}
 
@@ -348,7 +424,7 @@ function App() {
               <Stage number="03" icon="◈" title="Risk assessment" description="Evaluate explainable rules or a separately trained and validated model against features." tags={['Rules / ML model', 'Risk score']} />
               <Stage number="04" icon="⛨" title="Response & audit" description="Send alerts to a reviewed SOAR workflow, log the decision, and preserve evidence." tags={['Analyst approval', 'Audit trail']} />
             </div>
-            <div className="architecture-note"><strong>Current project status</strong><p>Stages are represented as a dashboard demo. This ZIP does not include an integrated Python inference API, trained model artifact, endpoint sensor, or real SOAR connector.</p></div>
+            <div className="architecture-note"><strong>Current implementation status</strong><p>The local FastAPI service accepts read-only PowerShell Event ID 4104 telemetry and metadata-only file activity, persists events in SQLite, and exposes a unified incident timeline. Rule analysis is explainable; the optional ML baseline must be trained locally. No endpoint blocking, process termination, quarantine, or live SOAR connector is implemented.</p></div>
           </section>
         )}
 
@@ -376,8 +452,8 @@ function App() {
 
         {activeTab === 'analytics' && (
           <div className="analytics-grid">
-            <section className="panel"><PanelHeader eyebrow="RULE COVERAGE" title="Detection categories" meta="CURRENT DEMO RULES" /><div className="panel-body bars">
-              {[['Recovery inhibition', 'T1490', 98], ['Event log clearing', 'T1070.001', 96], ['Remote content retrieval', 'T1105', 87], ['Encoded / bypass args', 'T1027', 82], ['Hidden execution', 'Review', 65]].map(([name, technique, score]) => <div className="bar-item" key={String(name)}><div><strong>{name}</strong><span>{technique}</span></div><div className="bar-track"><i style={{ width: `${Number(score)}%` }} /></div><small>{score}/100 example score</small></div>)}
+            <section className="panel"><PanelHeader eyebrow="RULE COVERAGE" title="Detection categories" meta="CONFIGURED HEURISTICS" /><div className="panel-body bars">
+              {DETECTION_RULES.map((rule) => <div className="bar-item" key={rule.category + rule.label}><div><strong>{rule.label}</strong><span>{rule.mitre}</span></div><div className="bar-track"><i style={{ width: `${rule.score}%` }} /></div><small>{rule.score}/100 heuristic weight · not probability</small></div>)}
             </div></section>
             <section className="panel"><PanelHeader eyebrow="ML BASELINE" title="Optional model inference" meta="SYNTHETIC DATASET" /><div className="panel-body ml-baseline">
               <label>PowerShell text for ML analysis<textarea rows={3} value={mlCommand} onChange={(event) => setMlCommand(event.target.value)} /></label>
@@ -387,7 +463,8 @@ function App() {
             <section className="panel"><PanelHeader eyebrow="MODEL TRANSPARENCY" title="What this prototype does" meta="READ BEFORE DEPLOYMENT" /><div className="panel-body checklist">
               <div><span className="check yes">✓</span><p><strong>Explainable pattern matching</strong><small>Local rules look for a small set of suspicious command patterns.</small></p></div>
               <div><span className="check yes">✓</span><p><strong>Session telemetry</strong><small>New analysis results are kept in browser memory during this session.</small></p></div>
-              <div><span className="check no">!</span><p><strong>No trained classifier connected</strong><small>Scores are hand-authored heuristic values, not model confidence.</small></p></div>
+              <div><span className="check yes">✓</span><p><strong>Optional ML inference endpoint</strong><small>Train the small synthetic baseline locally; predictions are advisory and not production validated.</small></p></div>
+              <div><span className="check no">!</span><p><strong>No production model validation</strong><small>The dataset is synthetic and model confidence is not calibrated.</small></p></div>
               <div><span className="check no">!</span><p><strong>No live endpoint response</strong><small>Containment is simulated; the dashboard does not kill processes.</small></p></div>
             </div></section>
           </div>

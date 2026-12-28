@@ -18,41 +18,78 @@ $headers = @{ Authorization = "Bearer $token" }
 $logName = 'Microsoft-Windows-PowerShell/Operational'
 $computer = $env:COMPUTERNAME
 $lastRecordId = 0
+$lastSuccessfulRecordTime = $null
 
 Write-Host 'SentinelPS read-only PowerShell telemetry collector' -ForegroundColor Cyan
 Write-Host "Source: $logName (Event ID 4104); API: $ApiBase"
 Write-Host 'Reads existing event logs only. It does not execute, stop, or modify processes.' -ForegroundColor Yellow
 
 while ($true) {
-    $startTime = (Get-Date).AddMinutes(-$SinceMinutes)
+    $startTime = if ($lastSuccessfulRecordTime) { $lastSuccessfulRecordTime.AddSeconds(-1) } else { (Get-Date).AddMinutes(-$SinceMinutes) }
     $events = @()
+    $records = @()
     try {
-        $records = Get-WinEvent -FilterHashtable @{ LogName = $logName; Id = 4104; StartTime = $startTime } -ErrorAction SilentlyContinue |
-            Where-Object { $_.RecordId -gt $lastRecordId } |
-            Sort-Object RecordId
+        $recentRecords = @(Get-WinEvent -FilterHashtable @{ LogName = $logName; Id = 4104; StartTime = $startTime } -ErrorAction Stop |
+            Sort-Object RecordId)
+        if (
+            $recentRecords.Count -gt 0 -and
+            $null -ne $lastSuccessfulRecordTime -and
+            [long]$recentRecords[-1].RecordId -le $lastRecordId -and
+            $recentRecords[-1].TimeCreated -gt $lastSuccessfulRecordTime
+        ) {
+            Write-Warning 'The PowerShell Operational log record ID/time moved backwards or restarted. Resetting the in-memory cursor after a log clear or recreation.'
+            $lastRecordId = 0
+        }
+        $records = @($recentRecords | Where-Object { $_.RecordId -gt $lastRecordId })
     } catch {
-        throw "Cannot read $logName. Enable PowerShell Script Block Logging and run with permission to read the log. Details: $($_.Exception.Message)"
+        if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') {
+            $records = @()
+        } else {
+            throw "Cannot read $logName. Enable PowerShell Script Block Logging and run with permission to read the log. Details: $($_.Exception.Message)"
+        }
     }
 
     foreach ($record in $records) {
-        if ($record.RecordId -gt $lastRecordId) { $lastRecordId = $record.RecordId }
+        $commandText = [string]$record.Message
+        if ([string]::IsNullOrWhiteSpace($commandText)) { $commandText = '[empty Event ID 4104 message]' }
+        if ($commandText.Length -gt 100000) {
+            $commandText = $commandText.Substring(0, 99980) + '... [TRUNCATED]'
+        }
         $events += @{
-            source_event_id = "$computer:$($record.RecordId)"
+            source_event_id = "${computer}:$($record.RecordId):$($record.TimeCreated.ToUniversalTime().Ticks)"
             timestamp = $record.TimeCreated.ToUniversalTime().ToString('o')
             computer = $computer
             username = if ($record.UserId) { [string]$record.UserId } else { 'unknown' }
             windows_event_id = [int]$record.Id
-            command_text = [string]$record.Message
+            command_text = $commandText
         }
     }
 
     if ($events.Count -gt 0) {
-        $body = @{ events = $events } | ConvertTo-Json -Depth 6
-        try {
-            $response = Invoke-RestMethod -Method Post -Uri "$ApiBase/api/events" -Headers $headers -ContentType 'application/json' -Body $body -TimeoutSec 15
-            Write-Host "[$(Get-Date -Format T)] Sent $($response.received); new $($response.inserted); duplicates $($response.duplicates)" -ForegroundColor Green
-        } catch {
-            Write-Warning "API ingest failed. Keep the API running and check the token. $($_.Exception.Message)"
+        $batchSize = 100
+        $ingestSucceeded = $true
+        $totalInserted = 0
+        $totalDuplicates = 0
+
+        for ($offset = 0; $offset -lt $events.Count; $offset += $batchSize) {
+            $lastIndex = [Math]::Min($offset + $batchSize - 1, $events.Count - 1)
+            $batch = @($events[$offset..$lastIndex])
+            $body = @{ events = $batch } | ConvertTo-Json -Depth 6
+            try {
+                $response = Invoke-RestMethod -Method Post -Uri "$ApiBase/api/events" -Headers $headers -ContentType 'application/json' -Body $body -TimeoutSec 15
+                $totalInserted += [int]$response.inserted
+                $totalDuplicates += [int]$response.duplicates
+            } catch {
+                $ingestSucceeded = $false
+                Write-Warning "API ingest failed. The cursor was not advanced; rerun the collector or keep -Watch enabled to retry. $($_.Exception.Message)"
+                break
+            }
+        }
+
+        if ($ingestSucceeded) {
+            $lastRecordId = [long]$records[-1].RecordId
+            $lastSuccessfulRecordTime = $records[-1].TimeCreated
+            Write-Host "[$(Get-Date -Format T)] Sent $($events.Count); new $totalInserted; duplicates $totalDuplicates" -ForegroundColor Green
         }
     } else {
         Write-Host "[$(Get-Date -Format T)] No new Event ID 4104 records found."

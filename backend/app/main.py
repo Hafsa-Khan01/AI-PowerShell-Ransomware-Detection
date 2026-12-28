@@ -5,13 +5,14 @@ import hmac
 import json
 import os
 import sqlite3
-from datetime import datetime, timezone
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .detector import analyze_command
 
@@ -69,6 +70,20 @@ def connect_db() -> sqlite3.Connection:
     return conn
 
 
+@contextmanager
+def database():
+    """Yield a SQLite connection and always close it after the request."""
+    conn = connect_db()
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 def require_token(authorization: Annotated[str | None, Header()] = None) -> None:
     if not API_TOKEN:
         raise HTTPException(status_code=503, detail="Set SENTINELPS_API_TOKEN before using protected API endpoints")
@@ -81,9 +96,24 @@ class AnalyzeRequest(BaseModel):
     command: str = Field(max_length=100_000)
 
 
-class EndpointEvent(BaseModel):
-    source_event_id: str = Field(min_length=1, max_length=300)
+class TimestampedEvent(BaseModel):
     timestamp: str = Field(min_length=1, max_length=100)
+
+    @field_validator("timestamp")
+    @classmethod
+    def normalize_timestamp(cls, value: str) -> str:
+        """Require an explicit timezone and store event times as UTC ISO-8601."""
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("timestamp must be a valid ISO-8601 datetime") from exc
+        if parsed.tzinfo is None:
+            raise ValueError("timestamp must include a timezone")
+        return parsed.astimezone(timezone.utc).isoformat()
+
+
+class EndpointEvent(TimestampedEvent):
+    source_event_id: str = Field(min_length=1, max_length=300)
     computer: str = Field(min_length=1, max_length=255)
     username: str = Field(default="unknown", max_length=255)
     windows_event_id: int = Field(default=4104, ge=1, le=65535)
@@ -94,9 +124,8 @@ class EventBatch(BaseModel):
     events: list[EndpointEvent] = Field(max_length=500)
 
 
-class FileBehaviorEvent(BaseModel):
+class FileBehaviorEvent(TimestampedEvent):
     source_event_id: str = Field(min_length=1, max_length=300)
-    timestamp: str = Field(min_length=1, max_length=100)
     computer: str = Field(min_length=1, max_length=255)
     event_type: str = Field(pattern="^(created|changed|deleted|renamed)$")
     path: str = Field(min_length=1, max_length=2048)
@@ -118,13 +147,19 @@ def analyze(payload: AnalyzeRequest, _: None = Depends(require_token)) -> dict:
 def ml_analyze(payload: AnalyzeRequest, _: None = Depends(require_token)) -> dict:
     if not MODEL_PATH.exists():
         raise HTTPException(status_code=503, detail="ML model not trained yet. Follow backend/ml/README.md.")
-    import joblib
-    model = joblib.load(MODEL_PATH)
-    prediction = str(model.predict([payload.command])[0])
-    confidence = None
-    if hasattr(model, "predict_proba"):
-        probabilities = model.predict_proba([payload.command])[0]
-        confidence = round(float(max(probabilities)), 4)
+    try:
+        import joblib
+        model = joblib.load(MODEL_PATH)
+        prediction = str(model.predict([payload.command])[0])
+        confidence = None
+        if hasattr(model, "predict_proba"):
+            probabilities = model.predict_proba([payload.command])[0]
+            confidence = round(float(max(probabilities)), 4)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="The local ML artifact could not be loaded. Retrain it with python -m ml.train_model.",
+        ) from exc
     return {
         "analysis_mode": "synthetic_dataset_baseline",
         "prediction": prediction,
@@ -140,7 +175,7 @@ def ingest(payload: EventBatch, _: None = Depends(require_token)) -> dict:
     inserted = 0
     duplicates = 0
     now = datetime.now(timezone.utc).isoformat()
-    with connect_db() as conn:
+    with database() as conn:
         for event in payload.events:
             finding = analyze_command(event.command_text)
             cursor = conn.execute(
@@ -158,7 +193,7 @@ def ingest(payload: EventBatch, _: None = Depends(require_token)) -> dict:
 
 @app.get("/api/events")
 def list_events(limit: Annotated[int, Query(ge=1, le=500)] = 100, _: None = Depends(require_token)) -> dict:
-    with connect_db() as conn:
+    with database() as conn:
         rows = conn.execute("SELECT * FROM endpoint_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     events = []
     for row in rows:
@@ -175,7 +210,7 @@ def ingest_file_behavior(payload: FileBehaviorEvent, _: None = Depends(require_t
     extension = payload.extension.lower()
     score, verdict = 25, "BENIGN"
     explanation = "Single file-system metadata event; retained for timeline context."
-    with connect_db() as conn:
+    with database() as conn:
         cursor = conn.execute(
             """INSERT OR IGNORE INTO behavior_events
             (source_event_id,timestamp,computer,event_type,path,extension,size_bytes,score,verdict,explanation,received_at)
@@ -185,7 +220,7 @@ def ingest_file_behavior(payload: FileBehaviorEvent, _: None = Depends(require_t
         )
         if cursor.rowcount == 0:
             return {"inserted": False, "duplicate": True, "command_executed": False}
-        cutoff = (now - __import__("datetime").timedelta(seconds=60)).isoformat()
+        cutoff = (now - timedelta(seconds=60)).isoformat()
         recent = conn.execute(
             "SELECT COUNT(*) AS total, SUM(CASE WHEN lower(extension) IN ('.locked','.encrypted','.crypt','.crypto','.ryk','.enc') THEN 1 ELSE 0 END) AS risky FROM behavior_events WHERE computer=? AND received_at >= ?",
             (payload.computer, cutoff),
@@ -196,31 +231,59 @@ def ingest_file_behavior(payload: FileBehaviorEvent, _: None = Depends(require_t
             score = 92 if risky >= 8 else 85
             verdict = "CRITICAL" if risky >= 8 else "HIGH"
             explanation = f"Mass-change heuristic: {total} file events in 60 seconds; {risky} with a suspicious extension. Investigate; this is not proof of ransomware."
-            conn.execute("UPDATE behavior_events SET score=?, verdict=?, explanation=? WHERE source_event_id=?", (score, verdict, explanation, payload.source_event_id))
+            conn.execute(
+                "UPDATE behavior_events SET score=?, verdict=?, explanation=? WHERE computer=? AND received_at >= ?",
+                (score, verdict, explanation, payload.computer, cutoff),
+            )
     return {"inserted": True, "duplicate": False, "score": score, "verdict": verdict, "explanation": explanation, "window_events": total, "suspicious_extensions": risky, "command_executed": False}
 
 
 @app.get("/api/behavior/events")
 def list_file_behavior(limit: Annotated[int, Query(ge=1, le=500)] = 100, _: None = Depends(require_token)) -> dict:
-    with connect_db() as conn:
+    with database() as conn:
         rows = conn.execute("SELECT * FROM behavior_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     return {"count": len(rows), "events": [dict(row) for row in rows]}
 
 
 @app.get("/api/incidents")
 def incident_timeline(limit: Annotated[int, Query(ge=1, le=500)] = 100, _: None = Depends(require_token)) -> dict:
-    with connect_db() as conn:
+    with database() as conn:
         powershell = conn.execute("SELECT id, timestamp, computer, 'powershell' AS source, verdict, score, details AS explanation, command_text AS evidence FROM endpoint_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         files = conn.execute("SELECT id, timestamp, computer, 'file-behavior' AS source, verdict, score, explanation, path AS evidence FROM behavior_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     items = [dict(row) for row in list(powershell) + list(files)]
-    items.sort(key=lambda item: item["timestamp"], reverse=True)
+
+    def timestamp_key(item: dict) -> datetime:
+        raw_timestamp = str(item.get("timestamp", ""))
+        try:
+            parsed = datetime.fromisoformat(raw_timestamp.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            return parsed.astimezone(timezone.utc)
+        except ValueError:
+            return datetime.min.replace(tzinfo=timezone.utc)
+
+    items.sort(key=timestamp_key, reverse=True)
     return {"count": min(len(items), limit), "incidents": items[:limit]}
 
 
 @app.get("/api/summary")
 def summary(_: None = Depends(require_token)) -> dict:
-    with connect_db() as conn:
+    with database() as conn:
         rows = conn.execute("SELECT verdict, COUNT(*) AS count FROM endpoint_events GROUP BY verdict").fetchall()
         total = conn.execute("SELECT COUNT(*) FROM endpoint_events").fetchone()[0]
+        behavior_rows = conn.execute("SELECT verdict, COUNT(*) AS count FROM behavior_events GROUP BY verdict").fetchall()
+        behavior_total = conn.execute("SELECT COUNT(*) FROM behavior_events").fetchone()[0]
     counts = {row["verdict"].lower(): row["count"] for row in rows}
-    return {"total": total, "critical": counts.get("critical", 0), "high": counts.get("high", 0), "benign": counts.get("benign", 0)}
+    behavior_counts = {row["verdict"].lower(): row["count"] for row in behavior_rows}
+    return {
+        "total": total,
+        "critical": counts.get("critical", 0),
+        "high": counts.get("high", 0),
+        "benign": counts.get("benign", 0),
+        "file_behavior": {
+            "total": behavior_total,
+            "critical": behavior_counts.get("critical", 0),
+            "high": behavior_counts.get("high", 0),
+            "benign": behavior_counts.get("benign", 0),
+        },
+    }

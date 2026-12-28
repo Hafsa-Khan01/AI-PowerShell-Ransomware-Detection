@@ -20,13 +20,14 @@ $watcher.InternalBufferSize = 16384
 $sendEvent = {
     param([string]$EventType, [string]$FullPath)
     try {
+        $submitted = $false
         $extension = [System.IO.Path]::GetExtension($FullPath)
         $size = 0
         if (Test-Path -LiteralPath $FullPath -PathType Leaf) {
             try { $size = (Get-Item -LiteralPath $FullPath -ErrorAction Stop).Length } catch { $size = 0 }
         }
         $payload = @{
-            source_event_id = "$env:COMPUTERNAME:$([guid]::NewGuid().ToString('N'))"
+            source_event_id = "${env:COMPUTERNAME}:$([guid]::NewGuid().ToString('N'))"
             timestamp = [DateTime]::UtcNow.ToString('o')
             computer = $env:COMPUTERNAME
             event_type = $EventType
@@ -34,7 +35,17 @@ $sendEvent = {
             extension = $extension
             size_bytes = [long]$size
         } | ConvertTo-Json -Depth 4
-        $response = Invoke-RestMethod -Method Post -Uri "$ApiBase/api/behavior/events" -Headers $headers -ContentType 'application/json' -Body $payload -TimeoutSec 5
+        $attempt = 0
+        do {
+            try {
+                $response = Invoke-RestMethod -Method Post -Uri "$ApiBase/api/behavior/events" -Headers $headers -ContentType 'application/json' -Body $payload -TimeoutSec 5
+                $submitted = $true
+            } catch {
+                $attempt++
+                if ($attempt -ge 3) { throw }
+                Start-Sleep -Seconds ([Math]::Pow(2, $attempt - 1))
+            }
+        } while (-not $submitted)
         if ($response.verdict -and $response.verdict -ne 'BENIGN') {
             Write-Warning "$($response.verdict) file-change pattern: $($response.explanation)"
         } else {
@@ -43,7 +54,7 @@ $sendEvent = {
     } catch {
         Write-Warning "Could not submit file metadata event. $($_.Exception.Message)"
     }
-}
+}.GetNewClosure()
 
 $created = Register-ObjectEvent -InputObject $watcher -EventName Created -Action {
     & $using:sendEvent 'created' $Event.SourceEventArgs.FullPath
@@ -57,6 +68,10 @@ $deleted = Register-ObjectEvent -InputObject $watcher -EventName Deleted -Action
 $renamed = Register-ObjectEvent -InputObject $watcher -EventName Renamed -Action {
     & $using:sendEvent 'renamed' $Event.SourceEventArgs.FullPath
 }
+$watcherError = Register-ObjectEvent -InputObject $watcher -EventName Error -Action {
+    $exception = $Event.SourceEventArgs.GetException()
+    Write-Warning "FileSystemWatcher error; some changes may have been missed. Rescan the monitored folder. $($exception.Message)"
+}
 $watcher.EnableRaisingEvents = $true
 
 Write-Host "SentinelPS metadata-only file behavior monitor" -ForegroundColor Cyan
@@ -69,7 +84,13 @@ try {
 }
 finally {
     $watcher.EnableRaisingEvents = $false
+    foreach ($subscription in @($created, $changed, $deleted, $renamed, $watcherError)) {
+        if ($null -ne $subscription) {
+            Unregister-Event -SubscriptionId $subscription.SubscriptionId -ErrorAction SilentlyContinue
+            if ($null -ne $subscription.Action) {
+                Remove-Job -Id $subscription.Action.Id -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
     $watcher.Dispose()
-    Get-EventSubscriber | Where-Object { $_.SourceIdentifier -in @($created.Name, $changed.Name, $deleted.Name, $renamed.Name) } | Unregister-Event -ErrorAction SilentlyContinue
-    Remove-Job -Id @($created.Id, $changed.Id, $deleted.Id, $renamed.Id) -Force -ErrorAction SilentlyContinue
 }

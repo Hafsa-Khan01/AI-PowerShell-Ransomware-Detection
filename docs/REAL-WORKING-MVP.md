@@ -6,7 +6,8 @@ This feature branch adds a defensive local telemetry path to the existing React 
 
 - PowerShell telemetry reads existing Event ID 4104 records when the authorized test system has Script Block Logging enabled.
 - File behavior telemetry observes file metadata under a folder you explicitly choose. It does not read file contents, encrypt/decrypt files, delete files, or stop processes.
-- Mass-change detection uses a simple threshold: 20 file events in 60 seconds or 8 events with selected suspicious extensions. This is a triage signal, not proof of ransomware.
+- Mass-change detection uses a simple threshold: 20 file events in 60 seconds or 8 events with selected suspicious extensions (`.locked`, `.encrypted`, `.crypt`, `.crypto`, `.ryk`, `.enc`). When the threshold is reached, the API promotes all events from that computer in the 60-second window to the same incident severity so the timeline shows the full burst. This is a triage signal, not proof of ransomware.
+- Ingestion timestamps must be ISO-8601 values with an explicit timezone; the API normalizes them to UTC before persistence so the incident timeline sorts consistently.
 - ML baseline trains a character n-gram TF-IDF + logistic regression model on a small synthetic dataset. It is an educational pipeline demonstration, not a validated ransomware classifier.
 - Investigation provides a combined timeline and JSON evidence export.
 - Response is alert and analyst review only. No automatic process termination or quarantine is implemented.
@@ -35,7 +36,7 @@ npm ci
 npm run dev
 ~~~
 
-Open the Vite URL printed by the terminal. In the Connect real endpoint telemetry panel, enter http://127.0.0.1:8000 and the token from the API terminal, then choose Connect & load events. The dashboard distinguishes sample fixtures from Windows Event Log data. The Incident Timeline tab combines PowerShell records and file metadata events received by the API.
+Open the Vite URL printed by the terminal. In the Connect real endpoint telemetry panel, enter http://127.0.0.1:8000 and the token from the API terminal, then choose Connect & load events. The dashboard distinguishes sample fixtures from Windows Event Log data. In the Command Evaluator, use **Analyze locally** for the browser rules or **Analyze with API** to send the command text to the protected FastAPI `/api/analyze` endpoint; the backend analyzes text only and never executes it. The Incident Timeline tab combines PowerShell records and file metadata events received by the API.
 
 ## 3. Collect PowerShell events
 
@@ -46,7 +47,7 @@ $env:SENTINELPS_API_TOKEN = '<same token as the API>'
 .\\scripts\\Collect-SentinelPS.ps1 -SinceMinutes 15
 ~~~
 
-To poll periodically, add -Watch -PollSeconds 15. The collector only reads existing Event ID 4104 records from Microsoft-Windows-PowerShell/Operational; it does not create attack activity.
+To poll periodically, add -Watch -PollSeconds 15. The collector only reads existing Event ID 4104 records from Microsoft-Windows-PowerShell/Operational; it does not create attack activity. It truncates unusually large script-block messages to the API's 100,000-character field limit and submits at most 100 records per API request. If any batch fails, the collector does not advance its record cursor; with `-Watch` enabled it retries those records on the next poll, otherwise rerun the collector. Already accepted records are safely deduplicated by the API. Event IDs include the computer, Windows record ID and event timestamp; the in-memory cursor detects record-ID resets after a log clear or recreation.
 
 ## 4. Monitor file-change metadata in a lab folder
 
@@ -57,7 +58,7 @@ $env:SENTINELPS_API_TOKEN = '<same token as the API>'
 .\\scripts\\Monitor-FileBehavior.ps1 -MonitorPath 'C:\\SentinelPS-Lab'
 ~~~
 
-This watches metadata under the selected folder recursively. Use only a lab folder with non-sensitive files. It reports path, extension, size and event type, not file contents. Stop with Ctrl+C. The heuristic may generate false positives or miss real attacks; do not use it as a replacement for endpoint security software.
+This watches metadata under the selected folder recursively. Use only a lab folder with non-sensitive files. It reports path, extension, size and event type, not file contents. Transient API submission failures are retried up to three times; watcher errors are surfaced because buffer overflow can mean events were missed and a manual rescan is required. Stop with Ctrl+C. The heuristic may generate false positives or miss real attacks; do not use it as a replacement for endpoint security software.
 
 ## 5. Train and evaluate the educational ML baseline
 
@@ -80,7 +81,7 @@ All except /health require a bearer token.
 - POST /api/behavior/events — ingest file metadata event.
 - GET /api/behavior/events?limit=100 — file metadata events.
 - GET /api/incidents?limit=100 — unified investigation timeline.
-- GET /api/summary — PowerShell event counts.
+- GET /api/summary — PowerShell and file-behavior event totals by severity.
 
 ## 7. Validation
 
