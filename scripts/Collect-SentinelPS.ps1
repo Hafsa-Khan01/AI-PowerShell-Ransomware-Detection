@@ -43,12 +43,16 @@ while ($true) {
             computer = $computer
             username = if ($record.UserId) { [string]$record.UserId } else { 'unknown' }
             windows_event_id = [int]$record.Id
-            command_text = [string]$record.Message
+            command_text = if ([string]$record.Message.Length -gt 100000) {
+                ([string]$record.Message).Substring(0, 99980) + '... [TRUNCATED]'
+            } else {
+                [string]$record.Message
+            }
         }
     }
 
     if ($events.Count -gt 0) {
-        $batchSize = 500
+        $batchSize = 100
         $ingestSucceeded = $true
         $totalInserted = 0
         $totalDuplicates = 0
