@@ -6,7 +6,8 @@ This feature branch adds a defensive local telemetry path to the existing React 
 
 - PowerShell telemetry reads existing Event ID 4104 records when the authorized test system has Script Block Logging enabled.
 - File behavior telemetry observes file metadata under a folder you explicitly choose. It does not read file contents, encrypt/decrypt files, delete files, or stop processes.
-- Mass-change detection uses a simple threshold: 20 file events in 60 seconds or 8 events with selected suspicious extensions. This is a triage signal, not proof of ransomware.
+- Mass-change detection uses a simple threshold: 20 file events in 60 seconds or 8 events with selected suspicious extensions (`.locked`, `.encrypted`, `.crypt`, `.crypto`, `.ryk`, `.enc`). This is a triage signal, not proof of ransomware.
+- Ingestion timestamps must be ISO-8601 values with an explicit timezone; the API normalizes them to UTC before persistence so the incident timeline sorts consistently.
 - ML baseline trains a character n-gram TF-IDF + logistic regression model on a small synthetic dataset. It is an educational pipeline demonstration, not a validated ransomware classifier.
 - Investigation provides a combined timeline and JSON evidence export.
 - Response is alert and analyst review only. No automatic process termination or quarantine is implemented.
@@ -46,7 +47,7 @@ $env:SENTINELPS_API_TOKEN = '<same token as the API>'
 .\\scripts\\Collect-SentinelPS.ps1 -SinceMinutes 15
 ~~~
 
-To poll periodically, add -Watch -PollSeconds 15. The collector only reads existing Event ID 4104 records from Microsoft-Windows-PowerShell/Operational; it does not create attack activity.
+To poll periodically, add -Watch -PollSeconds 15. The collector only reads existing Event ID 4104 records from Microsoft-Windows-PowerShell/Operational; it does not create attack activity. It submits at most 500 records per API request. If any batch fails, the collector does not advance its record cursor and retries those records on the next poll; already accepted records are safely deduplicated by the API.
 
 ## 4. Monitor file-change metadata in a lab folder
 
