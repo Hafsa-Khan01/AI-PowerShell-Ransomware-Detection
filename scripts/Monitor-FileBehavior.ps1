@@ -68,6 +68,10 @@ $deleted = Register-ObjectEvent -InputObject $watcher -EventName Deleted -Action
 $renamed = Register-ObjectEvent -InputObject $watcher -EventName Renamed -Action {
     & $using:sendEvent 'renamed' $Event.SourceEventArgs.FullPath
 }
+$watcherError = Register-ObjectEvent -InputObject $watcher -EventName Error -Action {
+    $exception = $Event.SourceEventArgs.GetException()
+    Write-Warning "FileSystemWatcher error; some changes may have been missed. Rescan the monitored folder. $($exception.Message)"
+}
 $watcher.EnableRaisingEvents = $true
 
 Write-Host "SentinelPS metadata-only file behavior monitor" -ForegroundColor Cyan
@@ -81,7 +85,7 @@ try {
 finally {
     $watcher.EnableRaisingEvents = $false
     $watcher.Dispose()
-    foreach ($subscription in @($created, $changed, $deleted, $renamed)) {
+    foreach ($subscription in @($created, $changed, $deleted, $renamed, $watcherError)) {
         if ($null -ne $subscription) {
             Unregister-Event -SubscriptionId $subscription.SubscriptionId -ErrorAction SilentlyContinue
             if ($null -ne $subscription.Action) {
