@@ -350,7 +350,7 @@ function App() {
         {activeTab === 'evaluator' && (
           <div className="content-grid">
             <section className="panel command-panel">
-              <PanelHeader eyebrow="01 / INPUT" title="Command evaluator" meta="LOCAL HEURISTICS" />
+              <PanelHeader eyebrow="01 / INPUT" title="Command evaluator" meta="BROWSER / API RULES" />
               <div className="panel-body">
                 <label htmlFor="command" className="field-label">PowerShell command line</label>
                 <div className="terminal-input">
