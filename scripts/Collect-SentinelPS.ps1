@@ -29,11 +29,15 @@ while ($true) {
     $events = @()
     $records = @()
     try {
-        $records = @(Get-WinEvent -FilterHashtable @{ LogName = $logName; Id = 4104; StartTime = $startTime } -ErrorAction SilentlyContinue |
+        $records = @(Get-WinEvent -FilterHashtable @{ LogName = $logName; Id = 4104; StartTime = $startTime } -ErrorAction Stop |
             Where-Object { $_.RecordId -gt $lastRecordId } |
             Sort-Object RecordId)
     } catch {
-        throw "Cannot read $logName. Enable PowerShell Script Block Logging and run with permission to read the log. Details: $($_.Exception.Message)"
+        if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') {
+            $records = @()
+        } else {
+            throw "Cannot read $logName. Enable PowerShell Script Block Logging and run with permission to read the log. Details: $($_.Exception.Message)"
+        }
     }
 
     foreach ($record in $records) {
