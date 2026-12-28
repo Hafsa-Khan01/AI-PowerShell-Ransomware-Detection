@@ -12,7 +12,7 @@ SentinelPS is a defensive learning project for explainable PowerShell risk analy
 - Metadata-only file-change monitor with a simple mass-change triage heuristic for an explicitly selected lab folder.
 - Optional scikit-learn text baseline with a reproducible training/evaluation script and a clearly labeled synthetic dataset.
 - Unified incident timeline with JSON evidence export; demo sample rows and Windows event records are labeled separately.
-- Regression tests for detector rules, API authorization, timestamp normalization, SQLite transaction lifecycle, unified summaries, incident ordering, and file-change burst escalation.
+- Regression tests for detector rules, API authorization, timestamp normalization, SQLite transaction lifecycle, unified summaries, incident ordering, file-change burst escalation, and optional ML artifact generation.
 - Explicit UI warning that analyzed commands are never executed and that response is not automatic.
 
 ## Quick start: dashboard
