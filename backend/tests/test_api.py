@@ -154,3 +154,32 @@ def test_database_context_rolls_back_failed_transaction(tmp_path, monkeypatch):
             "SELECT COUNT(*) FROM endpoint_events WHERE source_event_id='ROLLBACK:1'"
         ).fetchone()[0]
     assert count == 0
+
+
+
+def test_summary_includes_powerShell_and_file_behavior_metrics(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "summary-test.db")
+    powerShell_event = {
+        "source_event_id": "SUMMARYPC:4104-1",
+        "timestamp": "2026-10-23T12:00:00Z",
+        "computer": "SUMMARYPC",
+        "command_text": "Get-Service",
+    }
+    file_event = {
+        "source_event_id": "SUMMARYPC:file-1",
+        "timestamp": "2026-10-23T12:00:01Z",
+        "computer": "SUMMARYPC",
+        "event_type": "created",
+        "path": "C:/SentinelPS-Lab/sample.txt",
+        "extension": ".txt",
+        "size_bytes": 32,
+    }
+    assert client.post("/api/events", headers=AUTH, json={"events": [powerShell_event]}).status_code == 200
+    assert client.post("/api/behavior/events", headers=AUTH, json=file_event).status_code == 200
+
+    response = client.get("/api/summary", headers=AUTH)
+    assert response.status_code == 200
+    summary = response.json()
+    assert summary["total"] == 1
+    assert summary["file_behavior"]["total"] == 1
+    assert summary["file_behavior"]["benign"] == 1
