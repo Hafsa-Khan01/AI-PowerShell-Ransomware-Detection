@@ -74,3 +74,10 @@ def test_recursive_deletion_in_pipeline_is_detected():
     result = analyze_command("Get-ChildItem C:\\Temp -Recurse | Remove-Item")
     assert result["verdict"] == "HIGH"
     assert result["mitre"] == "Review required"
+
+
+
+def test_dynamic_execution_is_flagged_for_review():
+    result = analyze_command("Invoke-Expression $scriptText")
+    assert result["verdict"] == "HIGH"
+    assert result["mitre"] == "T1059.001"
