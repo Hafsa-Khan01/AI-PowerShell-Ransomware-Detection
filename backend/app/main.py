@@ -248,7 +248,18 @@ def incident_timeline(limit: Annotated[int, Query(ge=1, le=500)] = 100, _: None 
         powershell = conn.execute("SELECT id, timestamp, computer, 'powershell' AS source, verdict, score, details AS explanation, command_text AS evidence FROM endpoint_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         files = conn.execute("SELECT id, timestamp, computer, 'file-behavior' AS source, verdict, score, explanation, path AS evidence FROM behavior_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     items = [dict(row) for row in list(powershell) + list(files)]
-    items.sort(key=lambda item: item["timestamp"], reverse=True)
+
+    def timestamp_key(item: dict) -> datetime:
+        raw_timestamp = str(item.get("timestamp", ""))
+        try:
+            parsed = datetime.fromisoformat(raw_timestamp.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            return parsed.astimezone(timezone.utc)
+        except ValueError:
+            return datetime.min.replace(tzinfo=timezone.utc)
+
+    items.sort(key=timestamp_key, reverse=True)
     return {"count": min(len(items), limit), "incidents": items[:limit]}
 
 
