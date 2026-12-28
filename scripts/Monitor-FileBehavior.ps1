@@ -20,6 +20,7 @@ $watcher.InternalBufferSize = 16384
 $sendEvent = {
     param([string]$EventType, [string]$FullPath)
     try {
+        $submitted = $false
         $extension = [System.IO.Path]::GetExtension($FullPath)
         $size = 0
         if (Test-Path -LiteralPath $FullPath -PathType Leaf) {
@@ -34,7 +35,17 @@ $sendEvent = {
             extension = $extension
             size_bytes = [long]$size
         } | ConvertTo-Json -Depth 4
-        $response = Invoke-RestMethod -Method Post -Uri "$ApiBase/api/behavior/events" -Headers $headers -ContentType 'application/json' -Body $payload -TimeoutSec 5
+        $attempt = 0
+        do {
+            try {
+                $response = Invoke-RestMethod -Method Post -Uri "$ApiBase/api/behavior/events" -Headers $headers -ContentType 'application/json' -Body $payload -TimeoutSec 5
+                $submitted = $true
+            } catch {
+                $attempt++
+                if ($attempt -ge 3) { throw }
+                Start-Sleep -Seconds ([Math]::Pow(2, $attempt - 1))
+            }
+        } while (-not $submitted)
         if ($response.verdict -and $response.verdict -ne 'BENIGN') {
             Write-Warning "$($response.verdict) file-change pattern: $($response.explanation)"
         } else {
