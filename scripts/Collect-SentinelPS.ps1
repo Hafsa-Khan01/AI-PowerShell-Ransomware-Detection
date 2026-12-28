@@ -37,17 +37,17 @@ while ($true) {
     }
 
     foreach ($record in $records) {
+        $commandText = [string]$record.Message
+        if ($commandText.Length -gt 100000) {
+            $commandText = $commandText.Substring(0, 99980) + '... [TRUNCATED]'
+        }
         $events += @{
             source_event_id = "$computer:$($record.RecordId)"
             timestamp = $record.TimeCreated.ToUniversalTime().ToString('o')
             computer = $computer
             username = if ($record.UserId) { [string]$record.UserId } else { 'unknown' }
             windows_event_id = [int]$record.Id
-            command_text = if ([string]$record.Message.Length -gt 100000) {
-                ([string]$record.Message).Substring(0, 99980) + '... [TRUNCATED]'
-            } else {
-                [string]$record.Message
-            }
+            command_text = $commandText
         }
     }
 
