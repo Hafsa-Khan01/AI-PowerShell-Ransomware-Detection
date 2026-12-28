@@ -54,7 +54,7 @@ $sendEvent = {
     } catch {
         Write-Warning "Could not submit file metadata event. $($_.Exception.Message)"
     }
-}
+}.GetNewClosure()
 
 $created = Register-ObjectEvent -InputObject $watcher -EventName Created -Action {
     & $using:sendEvent 'created' $Event.SourceEventArgs.FullPath
