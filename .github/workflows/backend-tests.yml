@@ -2,9 +2,9 @@ name: SentinelPS validation
 
 on:
   push:
-    branches: [main, "feature/**", "fix/**", "design/**"]
+    branches: [main, "feature/**", "fix/**", "design/**", "feat/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "fix/**"]
 
 jobs:
   frontend:
@@ -39,7 +39,6 @@ jobs:
           SENTINELPS_API_TOKEN: ci-test-token
           SENTINELPS_DB_PATH: /tmp/sentinelps-ci.db
         run: python -m pytest -q
-
 
   powershell-syntax:
     runs-on: ubuntu-latest
