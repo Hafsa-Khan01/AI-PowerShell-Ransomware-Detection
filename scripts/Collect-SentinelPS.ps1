@@ -31,8 +31,13 @@ while ($true) {
     try {
         $recentRecords = @(Get-WinEvent -FilterHashtable @{ LogName = $logName; Id = 4104; StartTime = $startTime } -ErrorAction Stop |
             Sort-Object RecordId)
-        if ($recentRecords.Count -gt 0 -and [long]$recentRecords[-1].RecordId -lt $lastRecordId) {
-            Write-Warning 'The PowerShell Operational log record ID moved backwards. Resetting the in-memory cursor after a log clear or recreation.'
+        if (
+            $recentRecords.Count -gt 0 -and
+            $null -ne $lastSuccessfulRecordTime -and
+            [long]$recentRecords[-1].RecordId -le $lastRecordId -and
+            $recentRecords[-1].TimeCreated -gt $lastSuccessfulRecordTime
+        ) {
+            Write-Warning 'The PowerShell Operational log record ID/time moved backwards or restarted. Resetting the in-memory cursor after a log clear or recreation.'
             $lastRecordId = 0
         }
         $records = @($recentRecords | Where-Object { $_.RecordId -gt $lastRecordId })
