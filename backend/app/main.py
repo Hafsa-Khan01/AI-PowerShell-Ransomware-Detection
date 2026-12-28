@@ -231,7 +231,10 @@ def ingest_file_behavior(payload: FileBehaviorEvent, _: None = Depends(require_t
             score = 92 if risky >= 8 else 85
             verdict = "CRITICAL" if risky >= 8 else "HIGH"
             explanation = f"Mass-change heuristic: {total} file events in 60 seconds; {risky} with a suspicious extension. Investigate; this is not proof of ransomware."
-            conn.execute("UPDATE behavior_events SET score=?, verdict=?, explanation=? WHERE source_event_id=?", (score, verdict, explanation, payload.source_event_id))
+            conn.execute(
+                "UPDATE behavior_events SET score=?, verdict=?, explanation=? WHERE computer=? AND received_at >= ?",
+                (score, verdict, explanation, payload.computer, cutoff),
+            )
     return {"inserted": True, "duplicate": False, "score": score, "verdict": verdict, "explanation": explanation, "window_events": total, "suspicious_extensions": risky, "command_executed": False}
 
 
