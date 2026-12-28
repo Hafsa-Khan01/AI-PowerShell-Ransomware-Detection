@@ -447,8 +447,20 @@ function App() {
 
         {activeTab === 'analytics' && (
           <div className="analytics-grid">
-            <section className="panel"><PanelHeader eyebrow="RULE COVERAGE" title="Detection categories" meta="CURRENT DEMO RULES" /><div className="panel-body bars">
-              {[['Recovery inhibition', 'T1490', 98], ['Event log clearing', 'T1070.001', 96], ['Remote content retrieval', 'T1105', 87], ['Encoded / bypass args', 'T1027', 82], ['Hidden execution', 'Review', 65]].map(([name, technique, score]) => <div className="bar-item" key={String(name)}><div><strong>{name}</strong><span>{technique}</span></div><div className="bar-track"><i style={{ width: `${Number(score)}%` }} /></div><small>{score}/100 example score</small></div>)}
+            <section className="panel"><PanelHeader eyebrow="RULE COVERAGE" title="Detection categories" meta="CONFIGURED HEURISTICS" /><div className="panel-body bars">
+              {[
+                ['Recovery inhibition', 'T1490', 98],
+                ['Defender tampering', 'T1562.001', 96],
+                ['Event log clearing', 'T1070.001', 94],
+                ['Registry Run / RunOnce', 'T1547.001', 82],
+                ['Certutil retrieval', 'T1105', 82],
+                ['Scheduled task creation', 'T1053.005', 78],
+                ['Recursive / sensitive deletion', 'Review', 75],
+                ['Encoded / bypass arguments', 'T1027', 72],
+                ['Remote content retrieval', 'T1105', 68],
+                ['Dynamic execution', 'T1059.001', 60],
+                ['Hidden execution', 'Review', 60],
+              ].map(([name, technique, score]) => <div className="bar-item" key={String(name)}><div><strong>{name}</strong><span>{technique}</span></div><div className="bar-track"><i style={{ width: `${Number(score)}%` }} /></div><small>{score}/100 heuristic weight · not probability</small></div>)}
             </div></section>
             <section className="panel"><PanelHeader eyebrow="ML BASELINE" title="Optional model inference" meta="SYNTHETIC DATASET" /><div className="panel-body ml-baseline">
               <label>PowerShell text for ML analysis<textarea rows={3} value={mlCommand} onChange={(event) => setMlCommand(event.target.value)} /></label>
