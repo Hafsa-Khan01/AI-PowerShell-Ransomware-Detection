@@ -5,9 +5,10 @@ SentinelPS is a defensive learning project for explainable PowerShell risk analy
 ## Current capabilities on this branch
 
 - Responsive SOC-style dashboard with command-pattern analysis, explanations, risk scores and selected MITRE ATT&CK references.
+- Explainable backend rules for recovery inhibition, event-log clearing, Defender tampering, registry Run/RunOnce persistence, scheduled-task creation, remote content retrieval and encoded execution indicators.
 - Optional FastAPI backend with bearer-token-protected analysis, event-ingestion, persisted event listing and summary endpoints.
 - SQLite event storage with duplicate event-ID protection.
-- Read-only Windows PowerShell collector for existing PowerShell Operational Event ID 4104 records.
+- Read-only Windows PowerShell collector for existing PowerShell Operational Event ID 4104 records, with retry-safe cursor advancement and API-sized batching.
 - Metadata-only file-change monitor with a simple mass-change triage heuristic for an explicitly selected lab folder.
 - Optional scikit-learn text baseline with a reproducible training/evaluation script and a clearly labeled synthetic dataset.
 - Unified incident timeline with JSON evidence export; demo sample rows and Windows event records are labeled separately.
