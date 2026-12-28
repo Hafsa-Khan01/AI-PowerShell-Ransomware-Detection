@@ -138,7 +138,7 @@ function App() {
   const [apiBusy, setApiBusy] = useState(false)
   const [backendAnalysisBusy, setBackendAnalysisBusy] = useState(false)
   const [backendAnalysisStatus, setBackendAnalysisStatus] = useState('Optional: enter the API bearer token to analyze with the backend rules.')
-  const [apiSummary, setApiSummary] = useState<{total:number;critical:number;high:number;benign:number} | null>(null)
+  const [apiSummary, setApiSummary] = useState<{total:number;critical:number;high:number;benign:number;file_behavior:{total:number;critical:number;high:number;benign:number}} | null>(null)
   const [incidents, setIncidents] = useState<Incident[]>([])
   const [mlCommand, setMlCommand] = useState('Get-Service')
   const [mlStatus, setMlStatus] = useState('Train the optional baseline model on the backend to enable ML analysis.')
@@ -346,7 +346,7 @@ function App() {
               <button className="primary-btn" onClick={connectLocalApi} disabled={apiBusy}>{apiBusy ? 'Connecting…' : 'Connect & load events'}</button>
             </div>
             <div className="api-status-line"><span className={apiStatus.startsWith('Connected') ? 'api-status-dot connected' : 'api-status-dot'} />{apiStatus}</div>
-            {apiSummary && <div className="api-summary"><span>Persisted events <b>{apiSummary.total}</b></span><span>Critical <b>{apiSummary.critical}</b></span><span>High <b>{apiSummary.high}</b></span><span>Low-risk <b>{apiSummary.benign}</b></span></div>}
+            {apiSummary && <div className="api-summary"><span>PowerShell events <b>{apiSummary.total}</b></span><span>PS critical <b>{apiSummary.critical}</b></span><span>PS high <b>{apiSummary.high}</b></span><span>File events <b>{apiSummary.file_behavior.total}</b></span><span>File alerts <b>{apiSummary.file_behavior.critical + apiSummary.file_behavior.high}</b></span></div>}
             <p className="api-help">Run the local FastAPI service and read-only Windows collector from the setup guide. Connecting replaces the sample telemetry list with records stored by your local API. This dashboard never executes analyzed commands or blocks processes.</p>
           </div>
         </section>
