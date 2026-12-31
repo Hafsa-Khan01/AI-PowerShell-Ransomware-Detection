@@ -15,16 +15,24 @@ SentinelPS is a defensive learning project for explainable PowerShell risk analy
 - Regression tests for detector rules, API authorization, timestamp normalization, SQLite transaction lifecycle, unified summaries, incident ordering, file-change burst escalation, and optional ML artifact generation.
 - Explicit UI warning that analyzed commands are never executed and that response is not automatic.
 
-## Quick start: dashboard
+## Quick start: local showcase
 
-Requirements: Node.js and npm.
+For the one-browser-tab local showcase on Windows, run this from the repository root in PowerShell:
 
 ```powershell
-npm install
+.\scripts\Start-SentinelPS-Showcase.ps1
+```
+
+The launcher installs missing local dependencies, starts the FastAPI service and Vite dashboard in separate minimized terminals, opens `http://localhost:3000`, and prints the temporary API bearer token. Keep both service windows open. No cloud hosting or payment card is required.
+
+To start only the dashboard manually:
+
+```powershell
+npm ci
 npm run dev
 ```
 
-Use the Vite local URL shown in the terminal.
+The Vite development server is pinned to `http://localhost:3000`.
 
 ## Quick start: local API
 
