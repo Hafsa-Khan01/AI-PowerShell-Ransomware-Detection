@@ -14,7 +14,7 @@ type LogEntry = {
   mitre: string
   action: string
   details: string
-  source?: 'DEMO SAMPLE' | 'WINDOWS EVENT LOG' | 'LOCAL API ANALYSIS'
+  source?: 'DEMO SAMPLE' | 'WINDOWS EVENT LOG' | 'FILE BEHAVIOR' | 'LOCAL API ANALYSIS'
 }
 type Incident = { id: number; timestamp: string; computer: string; source: string; verdict: string; score: number; explanation: string; evidence: string }
 type Finding = {
@@ -62,11 +62,11 @@ const presets: Preset[] = [
 ]
 
 const initialLogs: LogEntry[] = [
-  { id: 'LOG-8821', timestamp: '2026-10-23 14:22:01', pid: 4928, user: 'SYSTEM\\svc_adm', command: 'vssadmin.exe delete shadows /all /quiet', score: 98, verdict: 'CRITICAL', mitre: 'T1490', action: 'SIMULATED BLOCK', details: 'Recovery inhibition pattern detected.' },
+  { id: 'LOG-8821', timestamp: '2026-10-23 14:22:01', pid: 4928, user: 'SYSTEM\\svc_adm', command: 'vssadmin.exe delete shadows /all /quiet', score: 98, verdict: 'CRITICAL', mitre: 'T1490', action: 'ALERT · REVIEW', details: 'Recovery inhibition pattern detected.' },
   { id: 'LOG-8820', timestamp: '2026-10-23 14:21:48', pid: 1840, user: 'CORP\\jsmith', command: 'Get-Process | Where-Object {$_.CPU -gt 10}', score: 2, verdict: 'BENIGN', mitre: '—', action: 'MONITOR ONLY', details: 'Routine process resource query.' },
-  { id: 'LOG-8819', timestamp: '2026-10-23 14:20:12', pid: 8812, user: 'SYSTEM\\NetworkService', command: 'wevtutil.exe cl Security', score: 96, verdict: 'CRITICAL', mitre: 'T1070.001', action: 'SIMULATED BLOCK', details: 'Security event log clearing pattern detected.' },
+  { id: 'LOG-8819', timestamp: '2026-10-23 14:20:12', pid: 8812, user: 'SYSTEM\\NetworkService', command: 'wevtutil.exe cl Security', score: 96, verdict: 'CRITICAL', mitre: 'T1070.001', action: 'ALERT · REVIEW', details: 'Security event log clearing pattern detected.' },
   { id: 'LOG-8818', timestamp: '2026-10-23 14:18:55', pid: 3012, user: 'CORP\\admin_p', command: "Get-Service | Where-Object {$_.Status -eq 'Running'}", score: 1, verdict: 'BENIGN', mitre: '—', action: 'MONITOR ONLY', details: 'Service status inspection.' },
-  { id: 'LOG-8817', timestamp: '2026-10-23 14:15:20', pid: 6104, user: 'CORP\\mwilson', command: 'powershell -nop -w hidden -c DownloadString(...)', score: 99, verdict: 'CRITICAL', mitre: 'T1105', action: 'SIMULATED BLOCK', details: 'Hidden remote script retrieval indicators detected.' },
+  { id: 'LOG-8817', timestamp: '2026-10-23 14:15:20', pid: 6104, user: 'CORP\\mwilson', command: 'powershell -nop -w hidden -c DownloadString(...)', score: 99, verdict: 'CRITICAL', mitre: 'T1105', action: 'ALERT · REVIEW', details: 'Hidden remote script retrieval indicators detected.' },
 ]
 
 function analyzeCommand(raw: string): Finding {
@@ -122,7 +122,6 @@ function App() {
   const [result, setResult] = useState<Finding>(() => analyzeCommand(presets[0].command))
   const [logs, setLogs] = useState<LogEntry[]>(initialLogs)
   const [filter, setFilter] = useState<'ALL' | Verdict>('ALL')
-  const [autoContainment, setAutoContainment] = useState(false)
   const [notice, setNotice] = useState('Demo mode · no operating-system processes are modified')
   const [apiBase, setApiBase] = useState('http://127.0.0.1:8000')
   const [apiToken, setApiToken] = useState('')
@@ -157,11 +156,11 @@ function App() {
       score: finding.score,
       verdict: finding.verdict,
       mitre: finding.mitre,
-      action: isThreat ? (autoContainment ? 'SIMULATED BLOCK' : 'REVIEW REQUIRED') : 'MONITOR ONLY',
+      action: isThreat ? 'REVIEW REQUIRED' : 'MONITOR ONLY',
       details: finding.details,
     }
     setLogs((previous) => [entry, ...previous].slice(0, 100))
-    setNotice(isThreat ? (autoContainment ? 'Demo containment decision recorded. No process was terminated.' : 'Threat flagged for analyst review. No process was terminated.') : 'Low-risk result recorded in demo telemetry.')
+    setNotice(isThreat ? 'Threat flagged for analyst review. No process was terminated.' : 'Low-risk result recorded in demo telemetry.')
     setActiveTab('evaluator')
   }
 
@@ -177,17 +176,19 @@ function App() {
       const health = await fetch(`${base}/health`)
       if (!health.ok) throw new Error('Health check failed')
       const headers = { Authorization: `Bearer ${apiToken.trim()}` }
-      const [summaryResponse, eventsResponse, incidentsResponse] = await Promise.all([
+      const [summaryResponse, eventsResponse, behaviorResponse, incidentsResponse] = await Promise.all([
         fetch(`${base}/api/summary`, { headers }),
         fetch(`${base}/api/events?limit=100`, { headers }),
+        fetch(`${base}/api/behavior/events?limit=100`, { headers }),
         fetch(`${base}/api/incidents?limit=100`, { headers }),
       ])
-      const protectedResponses = [summaryResponse, eventsResponse, incidentsResponse]
+      const protectedResponses = [summaryResponse, eventsResponse, behaviorResponse, incidentsResponse]
       if (protectedResponses.some((response) => response.status === 401)) throw new Error('Token rejected. Check the token used to start the API.')
       if (protectedResponses.some((response) => response.status === 503)) throw new Error('Protected API is unavailable. Set SENTINELPS_API_TOKEN in the backend terminal and restart the API.')
       if (protectedResponses.some((response) => !response.ok)) throw new Error('API request failed')
       const summary = await summaryResponse.json()
       const payload = await eventsResponse.json()
+      const behaviorPayload = await behaviorResponse.json()
       const incidentPayload = await incidentsResponse.json()
       setIncidents(incidentPayload.incidents ?? [])
       setApiSummary(summary)
@@ -208,8 +209,29 @@ function App() {
         details: event.details,
         source: 'WINDOWS EVENT LOG',
       }))
-      setLogs(liveLogs)
-      setApiStatus(`Connected · ${liveLogs.length} persisted endpoint events loaded`)
+      const fileLogs: LogEntry[] = (behaviorPayload.events ?? []).map((event: {
+        id: number; timestamp: string; computer: string; event_type: string;
+        path: string; extension: string; size_bytes: number; score: number;
+        verdict: Verdict; explanation: string;
+      }) => ({
+        id: `FILE-${event.id}`,
+        timestamp: event.timestamp,
+        pid: 0,
+        context: `File metadata · ${event.event_type} · ${event.extension || 'no extension'} · ${event.size_bytes} bytes`,
+        user: event.computer,
+        command: event.path,
+        score: event.score,
+        verdict: event.verdict,
+        mitre: '—',
+        action: event.verdict === 'BENIGN' ? 'MONITOR ONLY' : 'ALERT · REVIEW',
+        details: event.explanation,
+        source: 'FILE BEHAVIOR',
+      }))
+      const combinedLogs = [...liveLogs, ...fileLogs]
+        .sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp))
+        .slice(0, 100)
+      setLogs(combinedLogs)
+      setApiStatus(`Connected · ${liveLogs.length} PowerShell + ${fileLogs.length} file events loaded`)
       setNotice('Connected to the local API. Alerts are detections only; no endpoint response is performed.')
     } catch (error) {
       setApiStatus(error instanceof Error ? error.message : 'Connection failed')
@@ -396,11 +418,11 @@ function App() {
                 </div>
               </section>
               <section className="panel response-panel">
-                <PanelHeader eyebrow="03 / RESPONSE" title="SOAR response simulation" meta="MANUAL CONTROL" />
+                <PanelHeader eyebrow="03 / ANALYST WORKFLOW" title="Human-reviewed response" meta="NO AUTOMATED ACTIONS" />
                 <div className="panel-body">
-                  <div className="response-setting"><div><strong>Auto-containment mode</strong><small>Demo-only response simulation; real alerts always require analyst approval</small></div><button role="switch" aria-checked={autoContainment} className={`switch ${autoContainment ? 'on' : ''}`} onClick={() => setAutoContainment((enabled) => !enabled)}><i /></button></div>
-                  <div className="response-state"><span className={result.verdict === 'BENIGN' ? 'state-green' : 'state-red'}>{result.verdict === 'BENIGN' ? '●' : '▲'}</span><div><strong>{result.verdict === 'BENIGN' ? 'No rule triggered' : autoContainment ? 'Simulated containment' : 'Analyst review required'}</strong><small>{result.verdict === 'BENIGN' ? 'Continue monitoring in a real environment.' : 'No command is executed or terminated by this dashboard.'}</small></div></div>
+                  <div className="response-state"><span className={result.verdict === 'BENIGN' ? 'state-green' : 'state-red'}>{result.verdict === 'BENIGN' ? '●' : '▲'}</span><div><strong>{result.verdict === 'BENIGN' ? 'No configured rule matched' : 'Analyst review required'}</strong><small>{result.verdict === 'BENIGN' ? 'Continue monitoring and validate context in your environment.' : 'Validate the host, user, source and event context before deciding on a response.'}</small></div></div>
                   <div className="notice-line">{notice}</div>
+                  <div className="disclaimer"><span>ⓘ</span><p>SentinelPS never executes submitted commands, terminates processes, quarantines files, or modifies endpoints.</p></div>
                 </div>
               </section>
             </div>
