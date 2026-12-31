@@ -62,11 +62,11 @@ const presets: Preset[] = [
 ]
 
 const initialLogs: LogEntry[] = [
-  { id: 'LOG-8821', timestamp: '2026-10-23 14:22:01', pid: 4928, user: 'SYSTEM\\svc_adm', command: 'vssadmin.exe delete shadows /all /quiet', score: 98, verdict: 'CRITICAL', mitre: 'T1490', action: 'SIMULATED BLOCK', details: 'Recovery inhibition pattern detected.' },
-  { id: 'LOG-8820', timestamp: '2026-10-23 14:21:48', pid: 1840, user: 'CORP\\jsmith', command: 'Get-Process | Where-Object {$_.CPU -gt 10}', score: 2, verdict: 'BENIGN', mitre: '—', action: 'MONITOR ONLY', details: 'Routine process resource query.' },
-  { id: 'LOG-8819', timestamp: '2026-10-23 14:20:12', pid: 8812, user: 'SYSTEM\\NetworkService', command: 'wevtutil.exe cl Security', score: 96, verdict: 'CRITICAL', mitre: 'T1070.001', action: 'SIMULATED BLOCK', details: 'Security event log clearing pattern detected.' },
-  { id: 'LOG-8818', timestamp: '2026-10-23 14:18:55', pid: 3012, user: 'CORP\\admin_p', command: "Get-Service | Where-Object {$_.Status -eq 'Running'}", score: 1, verdict: 'BENIGN', mitre: '—', action: 'MONITOR ONLY', details: 'Service status inspection.' },
-  { id: 'LOG-8817', timestamp: '2026-10-23 14:15:20', pid: 6104, user: 'CORP\\mwilson', command: 'powershell -nop -w hidden -c DownloadString(...)', score: 99, verdict: 'CRITICAL', mitre: 'T1105', action: 'SIMULATED BLOCK', details: 'Hidden remote script retrieval indicators detected.' },
+  { id: 'LOG-8821', timestamp: '2026-10-23 14:22:01', pid: 4928, user: 'SYSTEM\\svc_adm', command: 'vssadmin.exe delete shadows /all /quiet', score: 98, verdict: 'CRITICAL', mitre: 'T1490', action: 'ALERT · REVIEW', details: 'DEMO SAMPLE — recovery inhibition pattern detected.', source: 'DEMO SAMPLE' },
+  { id: 'LOG-8820', timestamp: '2026-10-23 14:21:48', pid: 1840, user: 'CORP\\jsmith', command: 'Get-Process | Where-Object {$_.CPU -gt 10}', score: 2, verdict: 'BENIGN', mitre: '—', action: 'MONITOR ONLY', details: 'DEMO SAMPLE — routine process resource query.', source: 'DEMO SAMPLE' },
+  { id: 'LOG-8819', timestamp: '2026-10-23 14:20:12', pid: 8812, user: 'SYSTEM\\NetworkService', command: 'wevtutil.exe cl Security', score: 96, verdict: 'CRITICAL', mitre: 'T1070.001', action: 'ALERT · REVIEW', details: 'DEMO SAMPLE — security event log clearing pattern detected.', source: 'DEMO SAMPLE' },
+  { id: 'LOG-8818', timestamp: '2026-10-23 14:18:55', pid: 3012, user: 'CORP\\admin_p', command: "Get-Service | Where-Object {$_.Status -eq 'Running'}", score: 1, verdict: 'BENIGN', mitre: '—', action: 'MONITOR ONLY', details: 'DEMO SAMPLE — service status inspection.', source: 'DEMO SAMPLE' },
+  { id: 'LOG-8817', timestamp: '2026-10-23 14:15:20', pid: 6104, user: 'CORP\\mwilson', command: 'powershell -nop -w hidden -c DownloadString(...)', score: 99, verdict: 'CRITICAL', mitre: 'T1105', action: 'ALERT · REVIEW', details: 'DEMO SAMPLE — hidden remote script retrieval indicators detected.', source: 'DEMO SAMPLE' },
 ]
 
 function analyzeCommand(raw: string): Finding {
@@ -122,7 +122,6 @@ function App() {
   const [result, setResult] = useState<Finding>(() => analyzeCommand(presets[0].command))
   const [logs, setLogs] = useState<LogEntry[]>(initialLogs)
   const [filter, setFilter] = useState<'ALL' | Verdict>('ALL')
-  const [autoContainment, setAutoContainment] = useState(false)
   const [notice, setNotice] = useState('Demo mode · no operating-system processes are modified')
   const [apiBase, setApiBase] = useState('http://127.0.0.1:8000')
   const [apiToken, setApiToken] = useState('')
@@ -151,17 +150,18 @@ function App() {
     const entry: LogEntry = {
       id: `LOG-${Date.now().toString().slice(-6)}`,
       timestamp: timeNow(),
-      pid: Math.floor(1000 + Math.random() * 8000),
+      pid: 0,
       user: 'DEMO\\InteractiveSession',
       command: value.trim() || '(empty input)',
       score: finding.score,
       verdict: finding.verdict,
       mitre: finding.mitre,
-      action: isThreat ? (autoContainment ? 'SIMULATED BLOCK' : 'REVIEW REQUIRED') : 'MONITOR ONLY',
+      action: isThreat ? 'ALERT · REVIEW' : 'MONITOR ONLY',
+      source: 'DEMO SAMPLE',
       details: finding.details,
     }
     setLogs((previous) => [entry, ...previous].slice(0, 100))
-    setNotice(isThreat ? (autoContainment ? 'Demo containment decision recorded. No process was terminated.' : 'Threat flagged for analyst review. No process was terminated.') : 'Low-risk result recorded in demo telemetry.')
+    setNotice(isThreat ? 'Demo sample flagged for analyst review. No process was executed or terminated.' : 'Demo sample recorded as low-risk; this is not proof of safety.')
     setActiveTab('evaluator')
   }
 
@@ -307,7 +307,7 @@ function App() {
           <div>
             <div className="eyebrow"><span className="eyebrow-line" /> SECURITY OPERATIONS CENTER</div>
             <h1>PowerShell Threat <span>Detection Pipeline</span></h1>
-            <p>Inspect command patterns, review risk signals, and explore a simulated response workflow.</p>
+            <p>Analyze PowerShell command text, inspect endpoint telemetry, and review explainable risk signals.</p>
           </div>
           <div className="status-card"><span className="status-dot" /><div><strong>LOCAL ANALYSIS READY</strong><small>Rules evaluated in your browser</small></div></div>
         </section>
@@ -396,10 +396,9 @@ function App() {
                 </div>
               </section>
               <section className="panel response-panel">
-                <PanelHeader eyebrow="03 / RESPONSE" title="SOAR response simulation" meta="MANUAL CONTROL" />
+                <PanelHeader eyebrow="03 / RESPONSE" title="Analyst response" meta="NO AUTO ACTION" />
                 <div className="panel-body">
-                  <div className="response-setting"><div><strong>Auto-containment mode</strong><small>Demo-only response simulation; real alerts always require analyst approval</small></div><button role="switch" aria-checked={autoContainment} className={`switch ${autoContainment ? 'on' : ''}`} onClick={() => setAutoContainment((enabled) => !enabled)}><i /></button></div>
-                  <div className="response-state"><span className={result.verdict === 'BENIGN' ? 'state-green' : 'state-red'}>{result.verdict === 'BENIGN' ? '●' : '▲'}</span><div><strong>{result.verdict === 'BENIGN' ? 'No rule triggered' : autoContainment ? 'Simulated containment' : 'Analyst review required'}</strong><small>{result.verdict === 'BENIGN' ? 'Continue monitoring in a real environment.' : 'No command is executed or terminated by this dashboard.'}</small></div></div>
+                  <div className="response-state"><span className={result.verdict === 'BENIGN' ? 'state-green' : 'state-red'}>{result.verdict === 'BENIGN' ? '●' : '▲'}</span><div><strong>{result.verdict === 'BENIGN' ? 'No configured rule triggered' : 'Analyst review required'}</strong><small>{result.verdict === 'BENIGN' ? 'A low score is not proof that activity is safe.' : 'Alert only. No command is executed, blocked, or terminated.'}</small></div></div>
                   <div className="notice-line">{notice}</div>
                 </div>
               </section>
