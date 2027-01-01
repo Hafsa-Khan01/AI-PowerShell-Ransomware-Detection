@@ -422,3 +422,21 @@ body::before,body::after{
   animation:none!important;
   opacity:0!important;
 }
+
+
+/* Subtle neon atmosphere to blend the lock artwork into the black canvas. */
+body::before{
+  background:
+    radial-gradient(ellipse 34% 30% at 50% 47%,rgba(24,174,220,.10),transparent 72%),
+    radial-gradient(ellipse 30% 26% at 54% 61%,rgba(226,48,145,.085),transparent 74%),
+    radial-gradient(ellipse 42% 18% at 50% 83%,rgba(25,111,190,.07),transparent 76%)!important;
+  opacity:1!important;
+  filter:blur(34px);
+  animation:lock-color-breathe 16s ease-in-out infinite alternate!important;
+}
+body::after{background:none!important;opacity:0!important;animation:none!important}
+@keyframes lock-color-breathe{
+  from{transform:scale(.97);opacity:.72}
+  to{transform:scale(1.04);opacity:1}
+}
+@media(prefers-reduced-motion:reduce){body::before{animation:none!important}}
