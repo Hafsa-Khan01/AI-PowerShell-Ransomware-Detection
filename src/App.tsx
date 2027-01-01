@@ -217,7 +217,7 @@ function App() {
       }) => ({
         id: `FILE-${event.id}`,
         timestamp: event.timestamp,
-        pid: 0,
+        pid: null,
         context: `File metadata · ${event.event_type} · ${event.extension || 'no extension'} · ${event.size_bytes} bytes`,
         user: event.computer,
         command: event.path,
@@ -266,7 +266,7 @@ function App() {
       const entry: LogEntry = {
         id: 'API-ANALYSIS-' + Date.now(),
         timestamp: timeNow(),
-        pid: 0,
+        pid: null,
         context: 'Rule engine analysis · no process context',
         user: 'LOCAL API / RULE ENGINE',
         command: commandInput.trim() || '(empty input)',
@@ -330,7 +330,7 @@ function App() {
           <div>
             <div className="eyebrow"><span className="eyebrow-line" /> SECURITY OPERATIONS CENTER</div>
             <h1>PowerShell Threat <span>Detection Pipeline</span></h1>
-            <p>Inspect command patterns, review risk signals, and review local detections and investigate endpoint telemetry.</p>
+            <p>Inspect PowerShell command patterns, review risk signals, and investigate local endpoint telemetry.</p>
           </div>
           <div className="status-card"><span className="status-dot" /><div><strong>LOCAL ANALYSIS READY</strong><small>Rules evaluated in your browser</small></div></div>
         </section>
@@ -445,7 +445,7 @@ function App() {
               <Stage number="01" icon="⌘" title="Command collection" description="Collect PowerShell command-line telemetry from approved endpoint logging sources." tags={['Script Block Logging', 'Event forwarding']} />
               <Stage number="02" icon="⌕" title="Normalization" description="Normalize whitespace, tokenize arguments, and extract suspicious behavior indicators." tags={['Tokenization', 'Feature extraction']} />
               <Stage number="03" icon="◈" title="Risk assessment" description="Evaluate explainable rules or a separately trained and validated model against features." tags={['Rules / ML model', 'Risk score']} />
-              <Stage number="04" icon="⛨" title="Response & audit" description="Send alerts to a reviewed SOAR workflow, log the decision, and preserve evidence." tags={['Analyst approval', 'Audit trail']} />
+              <Stage number="04" icon="⛨" title="Response & audit" description="Record alerts for human review and preserve evidence for investigation. No endpoint response is performed." tags={['Manual review', 'Evidence log']} />
             </div>
             <div className="architecture-note"><strong>Current implementation status</strong><p>The local FastAPI service accepts read-only PowerShell Event ID 4104 telemetry and metadata-only file activity, persists events in SQLite, and exposes a unified incident timeline. Rule analysis is explainable; the optional ML baseline must be trained locally. No endpoint blocking, process termination, quarantine, or live SOAR connector is implemented.</p></div>
           </section>
@@ -488,7 +488,7 @@ function App() {
               <div><span className="check yes">✓</span><p><strong>Session telemetry</strong><small>New analysis results are kept in browser memory during this session.</small></p></div>
               <div><span className="check yes">✓</span><p><strong>Optional ML inference endpoint</strong><small>Train the small synthetic baseline locally; predictions are advisory and not production validated.</small></p></div>
               <div><span className="check no">!</span><p><strong>No production model validation</strong><small>The dataset is synthetic and model confidence is not calibrated.</small></p></div>
-              <div><span className="check no">!</span><p><strong>No live endpoint response</strong><small>Containment is simulated; the dashboard does not kill processes.</small></p></div>
+              <div><span className="check no">!</span><p><strong>No endpoint response actions</strong><small>No containment is simulated or performed; alerts require human investigation.</small></p></div>
             </div></section>
           </div>
         )}
