@@ -401,3 +401,14 @@ button:focus-visible,textarea:focus-visible{outline-color:#ff4fa3}
 @keyframes neon-sweep{0%{background-position:120% 0}100%{background-position:-120% 0}}
 @media(max-width:700px){body{background-position:center center;background-size:100% 100vh;background-attachment:scroll}.main{padding-top:24px}}
 @media(prefers-reduced-motion:reduce){body::before,body::after{animation:none!important}}
+
+
+/* SentinelPS desktop lock sizing: preserve the portrait artwork while making the lock larger. */
+@media(min-width:701px){
+  body{
+    background-size:auto 125vh;
+    background-position:center 42%;
+    background-repeat:no-repeat;
+    background-attachment:fixed;
+  }
+}
