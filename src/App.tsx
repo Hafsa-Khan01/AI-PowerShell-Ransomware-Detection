@@ -106,9 +106,6 @@ function analyzeCommand(raw: string): Finding {
   }
 }
 
-function timeNow() {
-  return new Date().toLocaleString('sv-SE', { hour12: false }).replace('T', ' ').slice(0, 19)
-}
 
 function App() {
   const [activeTab, setActiveTab] = useState<'overview' | 'evaluator' | 'telemetry' | 'architecture' | 'analytics' | 'incidents'>('overview')
