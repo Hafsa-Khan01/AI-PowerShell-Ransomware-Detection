@@ -510,3 +510,130 @@ th{
   background:linear-gradient(145deg,rgba(10,18,32,.68),rgba(7,10,20,.58))!important;
   border-color:rgba(83,224,255,.42);
 }
+
+
+/* FINAL VISUAL PASS — pure black, subtle neon sparks, clear pink/white glass cards */
+html,body,#root{
+  min-height:100%;
+  background:#000!important;
+  background-color:#000!important;
+}
+body{
+  background:#000!important;
+  background-image:none!important;
+  isolation:isolate;
+  overflow-x:hidden;
+}
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  background:
+    radial-gradient(circle at 12% 18%,rgba(255,255,255,.72) 0 1px,transparent 1.8px),
+    radial-gradient(circle at 29% 72%,rgba(255,110,190,.78) 0 1px,transparent 2px),
+    radial-gradient(circle at 73% 22%,rgba(255,255,255,.62) 0 1px,transparent 1.8px),
+    radial-gradient(circle at 88% 66%,rgba(255,105,185,.72) 0 1px,transparent 2px),
+    radial-gradient(circle at 54% 88%,rgba(255,255,255,.55) 0 1px,transparent 1.8px),
+    radial-gradient(circle at 43% 12%,rgba(255,130,200,.55) 0 1px,transparent 1.8px);
+  background-size:100% 100%;
+  animation:subtle-neon-sparks 8s ease-in-out infinite alternate;
+  opacity:.42;
+}
+body::after{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  background:
+    radial-gradient(circle at 18% 42%,rgba(255,255,255,.5) 0 1px,transparent 2px),
+    radial-gradient(circle at 81% 39%,rgba(255,120,195,.55) 0 1px,transparent 2px),
+    radial-gradient(circle at 63% 76%,rgba(255,255,255,.42) 0 1px,transparent 2px);
+  animation:subtle-spark-drift 16s linear infinite alternate;
+  opacity:.3;
+}
+@keyframes subtle-neon-sparks{
+  from{opacity:.22;transform:translateY(0)}
+  to{opacity:.5;transform:translateY(-5px)}
+}
+@keyframes subtle-spark-drift{
+  from{transform:translate3d(-3px,4px,0)}
+  to{transform:translate3d(4px,-5px,0)}
+}
+.app-shell{
+  position:relative;
+  z-index:1;
+  min-height:100vh;
+  background:transparent!important;
+  color:#fff;
+}
+/* Transparent surfaces: no blur, no frosted-glass filter. */
+.status-card,.metrics-grid .metric-card,.metric-card,.panel,.stage-card{
+  color:#fff!important;
+  background:rgba(255,255,255,.045)!important;
+  border:1px solid rgba(255,145,205,.22)!important;
+  box-shadow:0 10px 34px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.07)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.metric-card:hover,.panel:hover,.stage-card:hover{
+  background:rgba(255,255,255,.065)!important;
+  border-color:rgba(255,155,210,.42)!important;
+  box-shadow:0 12px 38px rgba(255,70,160,.07)!important;
+}
+.panel-header,.table-tools,th{
+  background:rgba(255,255,255,.025)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.topbar{
+  background:rgba(0,0,0,.88)!important;
+  border-bottom:1px solid rgba(255,145,205,.18)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.brand-mark,.primary-btn{
+  background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,90,175,.24))!important;
+  border-color:rgba(255,155,210,.48)!important;
+  color:#fff!important;
+  box-shadow:0 0 22px rgba(255,80,165,.10)!important;
+}
+h1,.brand-title,.brand-title span,.metric-value,.panel-header h2,.panel-title,.metric-card strong,
+.stage-card h3,.bar-item strong,.checklist strong{color:#fff!important}
+h1 span,.eyebrow,.panel-eyebrow,.tab.active,.prompt,.log-id,.footer b,a{
+  color:#ff9dce!important;
+  text-shadow:none!important;
+}
+.eyebrow-line,.tab.active{border-color:#ff9dce!important}
+.tab.active{background:rgba(255,105,180,.08)!important}
+.metric-icon.cyan,.metric-icon.red,.metric-icon.amber,.metric-icon.green{
+  color:#ffadd6!important;
+  background:rgba(255,120,190,.10)!important;
+}
+.secondary-btn,.preset,.api-summary span{
+  background:rgba(255,255,255,.045)!important;
+  border-color:rgba(255,155,210,.2)!important;
+  color:#fff!important;
+}
+.terminal-input,.api-fields input,.ml-baseline textarea{
+  background:rgba(255,255,255,.035)!important;
+  border-color:rgba(255,155,210,.24)!important;
+  color:#fff!important;
+}
+.terminal-top{background:rgba(255,255,255,.045)!important}
+.metric-label,.metric-caption,.panel-meta,.muted,.page-heading p,
+.panel-eyebrow,.field-label,.section-divider,.score-label,
+.preset-copy small,.response-setting small,.response-state small,.detail-row>span,
+.stage-card p,.stage-number,.bar-item>small,.checklist small,
+.footer,.api-fields label,.api-status-line,.api-help,.ml-baseline label,.ml-baseline p{
+  color:rgba(255,255,255,.68)!important;
+}
+th,td{border-color:rgba(255,145,205,.12)!important}
+th{color:rgba(255,255,255,.78)!important}
+td{color:rgba(255,255,255,.88)!important}
+button:focus-visible,textarea:focus-visible{outline-color:#ff9dce!important}
+@media(prefers-reduced-motion:reduce){
+  body::before,body::after{animation:none!important}
+}
