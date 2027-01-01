@@ -48,3 +48,5 @@ jobs:
       - name: Deploy dashboard
         id: deployment
         uses: actions/deploy-pages@v4
+
+# Fresh-run deployment: Pages artifacts are unique to each workflow run.
