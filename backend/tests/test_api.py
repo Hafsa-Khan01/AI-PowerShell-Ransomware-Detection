@@ -98,7 +98,6 @@ def test_ml_endpoint_explains_model_missing(monkeypatch):
     assert response.status_code == 503
 
 
-
 def test_event_timestamp_requires_timezone():
     event = {
         "source_event_id": "TESTPC:bad-time",
@@ -134,7 +133,6 @@ def test_ml_endpoint_handles_corrupt_model_artifact(tmp_path, monkeypatch):
     assert "could not be loaded" in response.json()["detail"]
 
 
-
 def test_database_context_closes_connection(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "connection-lifecycle.db")
     with main.database() as connection:
@@ -161,7 +159,6 @@ def test_database_context_rolls_back_failed_transaction(tmp_path, monkeypatch):
     assert count == 0
 
 
-
 def test_summary_includes_powershell_and_file_behavior_metrics(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "summary-test.db")
     powershell_event = {
@@ -179,7 +176,7 @@ def test_summary_includes_powershell_and_file_behavior_metrics(tmp_path, monkeyp
         "extension": ".txt",
         "size_bytes": 32,
     }
-    assert client.post("/api/events", headers=AUTH, json={"events": [powerShell_event]}).status_code == 200
+    assert client.post("/api/events", headers=AUTH, json={"events": [powershell_event]}).status_code == 200
     assert client.post("/api/behavior/events", headers=AUTH, json=file_event).status_code == 200
 
     response = client.get("/api/summary", headers=AUTH)
@@ -188,7 +185,6 @@ def test_summary_includes_powershell_and_file_behavior_metrics(tmp_path, monkeyp
     assert summary["total"] == 1
     assert summary["file_behavior"]["total"] == 1
     assert summary["file_behavior"]["benign"] == 1
-
 
 
 def test_incident_timeline_sorts_legacy_timestamp_formats_chronologically(tmp_path, monkeypatch):
@@ -209,7 +205,6 @@ def test_incident_timeline_sorts_legacy_timestamp_formats_chronologically(tmp_pa
     assert response.status_code == 200
     evidence = [item["evidence"] for item in response.json()["incidents"]]
     assert evidence == ["later event", "earlier event"]
-
 
 
 def test_suspicious_extension_burst_is_critical_and_groups_the_window(tmp_path, monkeypatch):
