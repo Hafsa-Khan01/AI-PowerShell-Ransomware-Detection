@@ -440,3 +440,47 @@ body::after{background:none!important;opacity:0!important;animation:none!importa
   to{transform:scale(1.04);opacity:1}
 }
 @media(prefers-reduced-motion:reduce){body::before{animation:none!important}}
+
+
+/* SentinelPS animated cyber-core: pure black canvas with restrained neon motion. */
+html,body,#root{min-height:100%;background:#000!important}
+body{
+  position:relative;isolation:isolate;overflow-x:hidden;
+  background:#000!important;
+  background-image:none!important;
+}
+.app-shell{position:relative;z-index:1;background:transparent!important}
+body::before{
+  content:"";position:fixed;inset:-18%;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(ellipse 32% 35% at 50% 48%,rgba(22,166,210,.15),transparent 72%),
+    radial-gradient(ellipse 28% 32% at 47% 52%,rgba(145,45,190,.12),transparent 74%),
+    radial-gradient(ellipse 22% 24% at 55% 48%,rgba(225,45,137,.09),transparent 75%),
+    radial-gradient(circle at 18% 24%,rgba(70,190,230,.13) 0 1px,transparent 2px),
+    radial-gradient(circle at 78% 34%,rgba(205,90,220,.14) 0 1px,transparent 2px),
+    radial-gradient(circle at 27% 76%,rgba(75,190,230,.12) 0 1px,transparent 2px),
+    radial-gradient(circle at 84% 78%,rgba(230,90,170,.12) 0 1px,transparent 2px);
+  filter:blur(1px);animation:cyber-core-breathe 13s ease-in-out infinite alternate;
+}
+body::after{
+  content:"";position:fixed;z-index:-1;pointer-events:none;
+  width:min(68vw,760px);height:min(68vw,760px);max-height:82vh;max-width:82vh;
+  left:50%;top:48%;transform:translate(-50%,-50%);
+  border-radius:50%;
+  background:conic-gradient(from 0deg,transparent 0 18%,rgba(47,211,240,.0) 25%,rgba(47,211,240,.22) 31%,transparent 39% 55%,rgba(211,65,183,.18) 63%,transparent 71% 100%);
+  -webkit-mask:radial-gradient(circle,transparent 57%,#000 58%,#000 58.35%,transparent 59.2%);
+  mask:radial-gradient(circle,transparent 57%,#000 58%,#000 58.35%,transparent 59.2%);
+  animation:cyber-core-orbit 48s linear infinite;
+  opacity:.65;
+}
+@keyframes cyber-core-breathe{
+  0%{transform:scale(.96);opacity:.68}
+  100%{transform:scale(1.04);opacity:1}
+}
+@keyframes cyber-core-orbit{to{rotate:360deg}}
+@media(max-width:700px){
+  body::after{width:88vw;height:88vw;top:42%;opacity:.42}
+}
+@media(prefers-reduced-motion:reduce){
+  body::before,body::after{animation:none!important}
+}
