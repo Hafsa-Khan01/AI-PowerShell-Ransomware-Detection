@@ -108,6 +108,10 @@ class AnalyzeRequest(BaseModel):
     command: str = Field(max_length=100_000)
 
 
+class DemoAnalyzeRequest(BaseModel):
+    command: str = Field(min_length=1, max_length=4_096)
+
+
 class TimestampedEvent(BaseModel):
     timestamp: str = Field(min_length=1, max_length=100)
 
@@ -153,6 +157,17 @@ def health() -> dict:
 @app.post("/api/analyze")
 def analyze(payload: AnalyzeRequest, _: None = Depends(require_token)) -> dict:
     return {"analysis_mode": "explainable_rules", "command_executed": False, "finding": analyze_command(payload.command)}
+
+
+@app.post("/api/demo/analyze")
+def demo_analyze(payload: DemoAnalyzeRequest) -> dict:
+    """Public, read-only demo analysis. It never executes or stores submitted text."""
+    return {
+        "analysis_mode": "public_demo_rules",
+        "command_executed": False,
+        "persisted": False,
+        "finding": analyze_command(payload.command),
+    }
 
 
 @app.post("/api/ml/analyze")
