@@ -286,6 +286,18 @@ function App() {
   }
 
   const filteredLogs = logs.filter((log) => filter === 'ALL' || log.verdict === filter)
+  const eventBreakdown = {
+    total: logs.length,
+    critical: logs.filter((log) => log.verdict === 'CRITICAL').length,
+    high: logs.filter((log) => log.verdict === 'HIGH').length,
+    benign: logs.filter((log) => log.verdict === 'BENIGN').length,
+    powershell: logs.filter((log) => log.source === 'WINDOWS EVENT LOG').length,
+    files: logs.filter((log) => log.source === 'FILE BEHAVIOR').length,
+    techniques: Array.from(new Set(logs.map((log) => log.mitre).filter((mitre) => mitre && mitre !== '—')))
+      .map((mitre) => ({ mitre, count: logs.filter((log) => log.mitre === mitre).length }))
+      .sort((left, right) => right.count - left.count)
+      .slice(0, 6),
+  }
 
   return (
     <div className="app-shell">
@@ -469,20 +481,26 @@ function App() {
 
         {activeTab === 'analytics' && (
           <div className="analytics-grid">
-            <section className="panel"><PanelHeader eyebrow="RULE COVERAGE" title="Detection categories" meta="CONFIGURED HEURISTICS" /><div className="panel-body bars">
-              {DETECTION_RULES.map((rule) => <div className="bar-item" key={rule.category + rule.label}><div><strong>{rule.label}</strong><span>{rule.mitre}</span></div><div className="bar-track"><i style={{ width: `${rule.score}%` }} /></div><small>{rule.score}/100 heuristic weight · not probability</small></div>)}
+            <section className="panel"><PanelHeader eyebrow="LIVE TELEMETRY / BREAKDOWN" title="Event risk analytics" meta={apiConnected ? "LIVE API DATA" : "WAITING FOR API"} /><div className="panel-body bars">
+              <div className="api-summary"><span>Total events <b>{eventBreakdown.total}</b></span><span>Critical <b>{eventBreakdown.critical}</b></span><span>High <b>{eventBreakdown.high}</b></span><span>Benign <b>{eventBreakdown.benign}</b></span></div>
+              {eventBreakdown.total > 0 ? <>
+                {[
+                  { label: 'Critical alerts', count: eventBreakdown.critical },
+                  { label: 'High-risk events', count: eventBreakdown.high },
+                  { label: 'Benign events', count: eventBreakdown.benign },
+                  { label: 'PowerShell Event Log', count: eventBreakdown.powershell },
+                  { label: 'File behavior events', count: eventBreakdown.files },
+                ].map((item) => <div className="bar-item" key={item.label}><div><strong>{item.label}</strong><span>{item.count} events</span></div><div className="bar-track"><i style={{ width: `${Math.round(item.count / eventBreakdown.total * 100)}%` }} /></div><small>{Math.round(item.count / eventBreakdown.total * 100)}% of loaded events</small></div>)}
+              </> : <div className="empty-state">{apiConnected ? 'No endpoint events have been received yet. Start the Windows collectors to populate live analytics.' : 'Connect the Railway API to load real event analytics. No demo values are displayed.'}</div>}
+            </div></section>
+            <section className="panel"><PanelHeader eyebrow="MITRE ATT&CK / OBSERVED" title="Technique breakdown" meta="FROM LIVE EVENTS" /><div className="panel-body bars">
+              {eventBreakdown.techniques.length > 0 ? eventBreakdown.techniques.map((item) => <div className="bar-item" key={item.mitre}><div><strong>{item.mitre}</strong><span>{item.count} events</span></div><div className="bar-track"><i style={{ width: `${Math.round(item.count / eventBreakdown.total * 100)}%` }} /></div><small>Observed in received Windows telemetry</small></div>) : <div className="empty-state">No MITRE-mapped live events yet. Technique counts will appear when matching endpoint events arrive.</div>}
             </div></section>
             <section className="panel"><PanelHeader eyebrow="ML BASELINE" title="Optional model inference" meta="SYNTHETIC DATASET" /><div className="panel-body ml-baseline">
               <label>PowerShell text for ML analysis<textarea rows={3} value={mlCommand} onChange={(event) => setMlCommand(event.target.value)} /></label>
               <button className="secondary-btn" onClick={runMlAnalysis} disabled={mlBusy}>{mlBusy ? 'Analyzing…' : 'Run ML baseline'}</button>
               <p>{mlStatus}</p>
-            </div></section>
-            <section className="panel"><PanelHeader eyebrow="MODEL TRANSPARENCY" title="What this prototype does" meta="READ BEFORE DEPLOYMENT" /><div className="panel-body checklist">
-              <div><span className="check yes">✓</span><p><strong>Explainable pattern matching</strong><small>Local rules look for a small set of suspicious command patterns.</small></p></div>
-              <div><span className="check yes">✓</span><p><strong>Session telemetry</strong><small>New analysis results are kept in browser memory during this session.</small></p></div>
-              <div><span className="check yes">✓</span><p><strong>Optional ML inference endpoint</strong><small>Train the small synthetic baseline locally; predictions are advisory and not production validated.</small></p></div>
-              <div><span className="check no">!</span><p><strong>No production model validation</strong><small>The dataset is synthetic and model confidence is not calibrated.</small></p></div>
-              <div><span className="check no">!</span><p><strong>No endpoint response actions</strong><small>No containment is simulated or performed; alerts require human investigation.</small></p></div>
+              <div className="disclaimer"><span>ⓘ</span><p>Live analytics above are calculated from API events. ML inference remains an optional synthetic-data baseline, not production-validated.</p></div>
             </div></section>
           </div>
         )}
