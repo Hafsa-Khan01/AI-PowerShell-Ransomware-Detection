@@ -117,7 +117,8 @@ function timeNow() {
 }
 
 function App() {
-  const [activeTab, setActiveTab] = useState<'evaluator' | 'telemetry' | 'architecture' | 'analytics' | 'incidents'>('evaluator')
+  const [activeTab, setActiveTab] = useState<'overview' | 'evaluator' | 'telemetry' | 'architecture' | 'analytics' | 'incidents'>('overview')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [commandInput, setCommandInput] = useState(presets[0].command)
   const [result, setResult] = useState<Finding>(() => analyzeCommand(presets[0].command))
   const [logs, setLogs] = useState<LogEntry[]>(initialLogs)
@@ -312,6 +313,7 @@ function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
+        <button className="mobile-menu-toggle" onClick={() => setSidebarOpen((open) => !open)} aria-label="Toggle navigation" aria-expanded={sidebarOpen}>☰</button>
         <div className="brand">
           <div className="brand-mark"><span>✦</span></div>
           <div>
@@ -325,7 +327,28 @@ function App() {
         </div>
       </header>
 
-      <main className="main">
+      <div className="workspace-shell">
+        <aside className={`sidebar ${sidebarOpen ? 'mobile-open' : ''}`} aria-label="Primary navigation">
+          <div className="sidebar-section-label">WORKSPACE</div>
+          {([
+            ['overview', '▦', 'Overview'],
+            ['evaluator', '⌘', 'Command evaluator'],
+            ['telemetry', '≋', 'Telemetry logs'],
+            ['incidents', '◷', 'Incident timeline'],
+            ['analytics', '▥', 'Rule analytics'],
+            ['architecture', '◇', 'Pipeline architecture'],
+          ] as const).map(([key, icon, label]) => (
+            <button key={key} className={`sidebar-link ${activeTab === key ? 'active' : ''}`} onClick={() => { setActiveTab(key); setSidebarOpen(false) }} title={label} aria-current={activeTab === key ? 'page' : undefined}>
+              <span className="sidebar-icon">{icon}</span><span className="sidebar-label">{label}</span>
+            </button>
+          ))}
+          <div className="sidebar-bottom">
+            <span className="sidebar-section-label">SYSTEM</span>
+            <div className="sidebar-status"><i /> <span className="sidebar-label">Local demo mode</span></div>
+          </div>
+        </aside>
+        <main className="main">
+        {activeTab === 'overview' && <>
         <section className="page-heading">
           <div>
             <div className="eyebrow"><span className="eyebrow-line" /> SECURITY OPERATIONS CENTER</div>
@@ -341,21 +364,9 @@ function App() {
           <Metric label="High-risk alerts" value={String(counts.high).padStart(2, '0')} icon="⌁" tone="amber" detail="Analyst review" />
           <Metric label="Low-risk events" value={String(counts.benign).padStart(2, '0')} icon="✓" tone="green" detail="No known rule matched" />
         </section>
+        </>}
 
-        <nav className="tabs" aria-label="Dashboard sections">
-          {([
-            ['evaluator', '⌘', 'Command evaluator'],
-            ['telemetry', '≋', 'Telemetry logs'],
-            ['architecture', '◇', 'Pipeline architecture'],
-            ['analytics', '▥', 'Rule analytics'],
-            ['incidents', '◷', 'Incident timeline'],
-          ] as const).map(([key, icon, label]) => (
-            <button key={key} className={`tab ${activeTab === key ? 'active' : ''}`} onClick={() => setActiveTab(key)}>
-              <span>{icon}</span>{label}
-            </button>
-          ))}
-        </nav>
-
+        {activeTab === 'overview' && <>
         <section className="panel api-connect-panel">
           <PanelHeader eyebrow="LOCAL BACKEND / OPTIONAL" title="Connect real endpoint telemetry" meta="READ-ONLY API" />
           <div className="api-connect-body">
@@ -369,6 +380,12 @@ function App() {
             <p className="api-help">Run the local FastAPI service and read-only Windows collector from the setup guide. Connecting replaces the sample telemetry list with records stored by your local API. This dashboard never executes analyzed commands or blocks processes.</p>
           </div>
         </section>
+        <section className="overview-shortcuts">
+          <button className="overview-shortcut panel" onClick={() => setActiveTab('evaluator')}><span>⌘</span><strong>Command evaluator</strong><small>Inspect suspicious PowerShell commands</small><b>OPEN WORKSPACE ↗</b></button>
+          <button className="overview-shortcut panel" onClick={() => setActiveTab('telemetry')}><span>≋</span><strong>Telemetry logs</strong><small>Review recorded event activity</small><b>OPEN WORKSPACE ↗</b></button>
+          <button className="overview-shortcut panel" onClick={() => setActiveTab('incidents')}><span>◷</span><strong>Incident timeline</strong><small>Investigate events and evidence</small><b>OPEN WORKSPACE ↗</b></button>
+        </section>
+        </>}
 
         {activeTab === 'evaluator' && (
           <div className="content-grid">
@@ -493,7 +510,8 @@ function App() {
           </div>
         )}
         <footer className="footer"><span>SentinelPS <b>·</b> PowerShell Detection Lab</span><span>LOCAL DEMO ONLY <i /> NO LIVE RESPONSE ACTIONS</span></footer>
-      </main>
+        </main>
+      </div>
     </div>
   )
 }
