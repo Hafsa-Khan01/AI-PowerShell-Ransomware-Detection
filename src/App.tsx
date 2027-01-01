@@ -124,7 +124,7 @@ function App() {
   const [logs, setLogs] = useState<LogEntry[]>(initialLogs)
   const [filter, setFilter] = useState<'ALL' | Verdict>('ALL')
   const [notice, setNotice] = useState('Local analysis mode · commands are analyzed as text and never executed')
-  const [apiBase, setApiBase] = useState('http://127.0.0.1:8000')
+  const [apiBase, setApiBase] = useState('https://sentinelps-production.up.railway.app')
   const [apiToken, setApiToken] = useState('')
   const [apiStatus, setApiStatus] = useState('Not connected')
   const [apiBusy, setApiBusy] = useState(false)
