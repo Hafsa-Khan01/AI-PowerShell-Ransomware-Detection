@@ -61,13 +61,7 @@ const presets: Preset[] = [
   { label: 'Read recent system events', kind: 'safe', command: 'Get-WinEvent -LogName System -MaxEvents 10', description: 'Reads recent system events without clearing logs.' },
 ]
 
-const initialLogs: LogEntry[] = [
-  { id: 'LOG-8821', timestamp: '2026-10-23 14:22:01', pid: null, user: 'SYSTEM\\svc_adm', command: 'vssadmin.exe delete shadows /all /quiet', score: 98, verdict: 'CRITICAL', mitre: 'T1490', action: 'ALERT · REVIEW', details: 'Recovery inhibition pattern detected.', source: 'DEMO SAMPLE' },
-  { id: 'LOG-8820', timestamp: '2026-10-23 14:21:48', pid: null, user: 'CORP\\jsmith', command: 'Get-Process | Where-Object {$_.CPU -gt 10}', score: 2, verdict: 'BENIGN', mitre: '—', action: 'MONITOR ONLY', details: 'Routine process resource query.', source: 'DEMO SAMPLE' },
-  { id: 'LOG-8819', timestamp: '2026-10-23 14:20:12', pid: null, user: 'SYSTEM\\NetworkService', command: 'wevtutil.exe cl Security', score: 96, verdict: 'CRITICAL', mitre: 'T1070.001', action: 'ALERT · REVIEW', details: 'Security event log clearing pattern detected.', source: 'DEMO SAMPLE' },
-  { id: 'LOG-8818', timestamp: '2026-10-23 14:18:55', pid: null, user: 'CORP\\admin_p', command: "Get-Service | Where-Object {$_.Status -eq 'Running'}", score: 1, verdict: 'BENIGN', mitre: '—', action: 'MONITOR ONLY', details: 'Service status inspection.', source: 'DEMO SAMPLE' },
-  { id: 'LOG-8817', timestamp: '2026-10-23 14:15:20', pid: null, user: 'CORP\\mwilson', command: 'powershell -nop -w hidden -c DownloadString(...)', score: 99, verdict: 'CRITICAL', mitre: 'T1105', action: 'ALERT · REVIEW', details: 'Hidden remote script retrieval indicators detected.', source: 'DEMO SAMPLE' },
-]
+const initialLogs: LogEntry[] = []
 
 function analyzeCommand(raw: string): Finding {
   const command = raw.trim()
@@ -340,7 +334,7 @@ function App() {
           </div>
         </div>
         <div className="topbar-right">
-          <span className="demo-pill"><i /> DEMO ENVIRONMENT</span>
+          <span className="demo-pill"><i /> {apiConnected ? "LIVE TELEMETRY" : "API DISCONNECTED"}</span>
           <span className="model-tag">HEURISTIC ENGINE · v1.0</span>
         </div>
       </header>
@@ -362,7 +356,7 @@ function App() {
           ))}
           <div className="sidebar-bottom">
             <span className="sidebar-section-label">SYSTEM</span>
-            <div className="sidebar-status"><i /> <span className="sidebar-label">Local demo mode</span></div>
+            <div className="sidebar-status"><i /> <span className="sidebar-label">{apiConnected ? "Live API connected" : "Waiting for API connection"}</span></div>
           </div>
         </aside>
         <main className="main">
@@ -373,14 +367,14 @@ function App() {
             <h1>PowerShell Threat <span>Detection Pipeline</span></h1>
             <p>Inspect PowerShell command patterns, review risk signals, and investigate local endpoint telemetry.</p>
           </div>
-          <div className="status-card"><span className="status-dot" /><div><strong>LOCAL ANALYSIS READY</strong><small>Rules evaluated in your browser</small></div></div>
+          <div className="status-card"><span className="status-dot" /><div><strong>{apiConnected ? "LIVE TELEMETRY CONNECTED" : "API CONNECTION REQUIRED"}</strong><small>{apiConnected ? "Showing events received by the backend" : "Connect the backend to load real endpoint data"}</small></div></div>
         </section>
 
-        <section className="metrics-grid" aria-label="Telemetry summary">
-          <Metric label="Events in log" value={String(counts.total).padStart(2, '0')} icon="▤" tone="cyan" detail="Current demo session" />
-          <Metric label="Critical alerts" value={String(counts.critical).padStart(2, '0')} icon="⚠" tone="red" detail="Requires investigation" />
-          <Metric label="High-risk alerts" value={String(counts.high).padStart(2, '0')} icon="⌁" tone="amber" detail="Analyst review" />
-          <Metric label="Low-risk events" value={String(counts.benign).padStart(2, '0')} icon="✓" tone="green" detail="No known rule matched" />
+        <section className="metrics-grid" aria-label="Live telemetry summary">
+          <Metric label="PowerShell events" value={apiConnected && apiSummary ? String(apiSummary.total).padStart(2, '0') : '—'} icon="▤" tone="cyan" detail={apiConnected ? "Backend records" : "Connect API to load"} />
+          <Metric label="Critical alerts" value={apiConnected && apiSummary ? String(apiSummary.critical).padStart(2, '0') : '—'} icon="⚠" tone="red" detail={apiConnected ? "Requires investigation" : "No live data loaded"} />
+          <Metric label="High-risk alerts" value={apiConnected && apiSummary ? String(apiSummary.high).padStart(2, '0') : '—'} icon="⌁" tone="amber" detail={apiConnected ? "Analyst review" : "No live data loaded"} />
+          <Metric label="File events" value={apiConnected && apiSummary ? String(apiSummary.file_behavior.total).padStart(2, '0') : '—'} icon="✓" tone="green" detail={apiConnected ? "Metadata telemetry" : "Connect API to load"} />
         </section>
         </>}
 
@@ -527,7 +521,7 @@ function App() {
             </div></section>
           </div>
         )}
-        <footer className="footer"><span>SentinelPS <b>·</b> PowerShell Detection Lab</span><span>LOCAL DEMO ONLY <i /> NO LIVE RESPONSE ACTIONS</span></footer>
+        <footer className="footer"><span>SentinelPS <b>·</b> PowerShell Detection Lab</span><span>{apiConnected ? "LIVE TELEMETRY VIEW" : "AWAITING LIVE API"} <i /> NO AUTOMATED RESPONSE ACTIONS</span></footer>
         </main>
       </div>
     </div>
