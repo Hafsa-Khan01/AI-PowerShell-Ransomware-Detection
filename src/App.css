@@ -176,3 +176,132 @@ button:focus-visible,textarea:focus-visible{outline-color:#e4c1ff}
 @media(prefers-reduced-motion:reduce){
   .app-shell::before,.app-shell::after{animation:none!important}
 }
+
+
+/* SentinelPS — Soft Aurora Glass refresh: lighter lavender, rose and ice glass. */
+:root{
+  color-scheme:light;
+  --bg:#f4effb;
+  --panel:rgba(255,255,255,.66);
+  --panel2:rgba(250,247,255,.76);
+  --line:rgba(153,119,190,.24);
+  --muted:#70647f;
+  --cyan:#7651b8;
+  --red:#c43e65;
+  --amber:#a97819;
+  --green:#25866a;
+}
+html,body,#root{background:#f4effb;color:#352844}
+body{
+  background:
+    radial-gradient(ellipse at 12% 10%,rgba(245,190,218,.72),transparent 36%),
+    radial-gradient(ellipse at 88% 18%,rgba(198,181,247,.68),transparent 38%),
+    radial-gradient(ellipse at 52% 92%,rgba(185,220,245,.62),transparent 42%),
+    linear-gradient(135deg,#fbf7ff 0%,#f1eafa 48%,#edf5fb 100%);
+  background-attachment:fixed;
+}
+body::before{
+  background:
+    radial-gradient(ellipse at 22% 30%,rgba(232,155,198,.28),transparent 30%),
+    radial-gradient(ellipse at 74% 62%,rgba(160,139,230,.25),transparent 34%),
+    linear-gradient(115deg,transparent 35%,rgba(255,255,255,.34) 48%,transparent 60%);
+  filter:blur(28px);
+  opacity:.85;
+}
+body::after{opacity:.045}
+.app-shell{color:#352844}
+.app-shell::before{
+  background:
+    repeating-radial-gradient(ellipse at 50% 50%,rgba(145,111,196,.12) 0 1px,transparent 2px 38px),
+    conic-gradient(from 20deg at 50% 50%,transparent 0 12%,rgba(233,155,195,.13) 15%,transparent 22% 42%,rgba(160,139,230,.13) 47%,transparent 56% 75%,rgba(242,210,132,.12) 80%,transparent 88%);
+  filter:blur(2px) drop-shadow(0 0 22px rgba(168,132,213,.12));
+  opacity:.58;
+}
+.app-shell::after{opacity:.58}
+.topbar{
+  background:rgba(255,255,255,.62);
+  border-bottom:1px solid rgba(153,119,190,.22);
+  box-shadow:0 8px 30px rgba(91,65,123,.07);
+  backdrop-filter:blur(22px) saturate(150%);
+}
+.brand-mark{
+  color:#8054bb;
+  border-color:rgba(160,112,197,.35);
+  background:linear-gradient(145deg,rgba(255,255,255,.9),rgba(237,216,248,.76));
+  box-shadow:0 8px 24px rgba(151,103,190,.16),inset 0 1px rgba(255,255,255,.9);
+}
+.brand-title,.brand-title span{color:#49335e}
+.brand-subtitle,.model-tag{color:#786987}
+.demo-pill{background:rgba(255,255,255,.62);border-color:rgba(153,119,190,.25);color:#73578c}
+.eyebrow,.panel-eyebrow,h1 span{color:#8054bb}
+.eyebrow-line{background:#c27eae}
+h1{color:#392849}
+.page-heading p{color:#756783}
+.status-card,.metrics-grid .metric-card,.panel{
+  color:#3d2d4d;
+  background:linear-gradient(145deg,rgba(255,255,255,.76),rgba(248,242,255,.58));
+  border:1px solid rgba(157,126,190,.25);
+  box-shadow:0 18px 44px rgba(91,65,123,.10),inset 0 1px rgba(255,255,255,.88);
+  backdrop-filter:blur(24px) saturate(155%);
+}
+.metric-card:hover,.panel:hover{border-color:rgba(151,103,190,.42);box-shadow:0 20px 48px rgba(91,65,123,.14),inset 0 1px rgba(255,255,255,.95)}
+.metric-label,.metric-caption,.panel-meta,.muted{color:#786b88}
+.metric-value,.panel-header h2,.panel-title,.metric-card strong{color:#3c2b4d}
+.metric-icon.cyan{color:#8054bb;background:rgba(218,197,244,.58)}
+.metric-icon.red{color:#bd496c;background:rgba(248,205,220,.62)}
+.tab{color:#786b88}
+.tab:hover{color:#65458c;background:rgba(255,255,255,.42)}
+.tab.active{color:#7447aa;border-bottom-color:#a66bc7;background:linear-gradient(0deg,rgba(192,151,224,.18),transparent)}
+.panel-header{background:rgba(255,255,255,.42);border-bottom-color:rgba(157,126,190,.20)}
+.panel-meta{background:rgba(255,255,255,.48);border-color:rgba(157,126,190,.22)}
+.field-label,.section-divider,.score-label{color:#766986}
+.preset{color:#443450}
+.preset:hover{background:rgba(255,255,255,.58);border-color:rgba(157,126,190,.24)}
+.preset-copy strong,.verdict-card h3,.response-setting strong,.response-state strong,.detail-row strong{color:#40304f}
+.preset-copy small,.response-setting small,.response-state small,.detail-row>span{color:#796c88}
+.verdict-card{background:linear-gradient(145deg,rgba(230,248,241,.84),rgba(255,255,255,.66));border-color:rgba(73,157,126,.28)}
+.verdict-card.critical{background:linear-gradient(145deg,rgba(255,229,237,.9),rgba(255,255,255,.68));border-color:rgba(196,62,101,.28)}
+.verdict-card.high{background:linear-gradient(145deg,rgba(255,244,218,.9),rgba(255,255,255,.68));border-color:rgba(169,120,25,.28)}
+.verdict-card p,.disclaimer p{color:#665a75}
+.score-row>strong{color:#392849}
+.score-track,.bar-track{background:rgba(126,103,151,.16)}
+.detail-row{border-bottom-color:rgba(157,126,190,.18)}
+.disclaimer{background:rgba(226,215,245,.46);color:#665879;border:1px solid rgba(157,126,190,.18)}
+.terminal-input{background:rgba(39,31,55,.96);border-color:rgba(157,126,190,.4);box-shadow:0 10px 26px rgba(60,39,84,.10)}
+.terminal-top{background:rgba(58,44,76,.96);border-bottom-color:rgba(255,255,255,.12)}
+.input-wrap textarea{color:#f3eaff}
+.prompt{color:#d9b7ff}
+.primary-btn{background:linear-gradient(135deg,#8b5db8,#a76baf);border-color:rgba(255,255,255,.55);color:white;box-shadow:0 8px 20px rgba(139,93,184,.20)}
+.secondary-btn{background:rgba(255,255,255,.62);border-color:rgba(153,119,190,.28);color:#654b7b}
+.secondary-btn:hover{border-color:#a77ac7;color:#49335e}
+.table-tools,th{background:rgba(255,255,255,.42);border-bottom-color:rgba(157,126,190,.2)}
+th{color:#746582}
+td{color:#4d3d5b;border-bottom-color:rgba(157,126,190,.16)}
+tbody tr:hover{background:rgba(255,255,255,.48)}
+.command-cell{color:#6c5794}
+.log-id{color:#634a7b}
+.table-sub{color:#857791}
+.risk-badge.critical{color:#b8325a;background:#fde6ed;border-color:#edb5c6}
+.risk-badge.high{color:#92620f;background:#fff2d6;border-color:#e8d19c}
+.risk-badge.benign{color:#21785e;background:#e2f5ed;border-color:#b4dfcd}
+.stage-card{background:rgba(255,255,255,.56);border-color:rgba(157,126,190,.24);box-shadow:0 12px 30px rgba(91,65,123,.07);backdrop-filter:blur(18px)}
+.stage-card h3{color:#443151}
+.stage-card p,.stage-number{color:#786b88}
+.stage-icon{background:rgba(218,197,244,.62);color:#8054bb}
+.stage-tags span{background:rgba(242,235,250,.8);border-color:rgba(157,126,190,.22);color:#705887}
+.architecture-note{background:rgba(255,246,220,.72);border-color:rgba(198,157,76,.3)}
+.architecture-note strong{color:#8c651c}
+.architecture-note p{color:#79633c}
+.bar-item strong,.checklist strong{color:#443151}
+.bar-item>div:first-child span{color:#8054bb}
+.bar-item>small,.checklist small{color:#786b88}
+.footer{color:#82738e}
+.footer b{color:#b59acb}
+.api-fields label,.api-status-line,.api-help,.ml-baseline label,.ml-baseline p{color:#756783}
+.api-fields input,.ml-baseline textarea{background:rgba(255,255,255,.78);border-color:rgba(153,119,190,.3);color:#443151}
+.api-summary span{background:rgba(255,255,255,.58);border-color:rgba(153,119,190,.22);color:#756783}
+.api-summary b{color:#443151}
+.notice-line{background:rgba(230,221,241,.72);color:#665879}
+a{color:#8054bb}
+button:focus-visible,textarea:focus-visible{outline-color:#a66bc7}
+@media(prefers-reduced-motion:reduce){.app-shell::before,.app-shell::after{animation:none!important}}
