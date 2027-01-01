@@ -120,6 +120,8 @@ function App() {
   const [apiStatus, setApiStatus] = useState('Not connected')
   const [apiConnected, setApiConnected] = useState(false)
   const [apiBusy, setApiBusy] = useState(false)
+  const [backupBusy, setBackupBusy] = useState(false)
+  const [backupStatus, setBackupStatus] = useState('Backups contain endpoint telemetry; store them securely.')
   const [backendAnalysisBusy, setBackendAnalysisBusy] = useState(false)
   const [backendAnalysisStatus, setBackendAnalysisStatus] = useState('Live Railway API demo is available without sharing a secret token.')
   const [apiSummary, setApiSummary] = useState<{total:number;critical:number;high:number;benign:number;file_behavior:{total:number;critical:number;high:number;benign:number}} | null>(null)
@@ -228,6 +230,30 @@ function App() {
     const timer = window.setInterval(() => { void connectLocalApi(true) }, 10_000)
     return () => window.clearInterval(timer)
   }, [apiConnected, connectLocalApi])
+
+  const downloadDatabaseBackup = async () => {
+    const base = apiBase.trim().replace(/\/$/, '')
+    const token = apiToken.trim()
+    if (!base || !token) { setBackupStatus('Connect with the bearer token before downloading a backup.'); return }
+    setBackupBusy(true)
+    setBackupStatus('Creating a consistent SQLite snapshot…')
+    try {
+      const response = await fetch(base + '/api/backup', { headers: { Authorization: 'Bearer ' + token } })
+      if (!response.ok) throw new Error(response.status === 401 ? 'Token rejected. Reconnect with the correct API token.' : 'Backup export failed (' + response.status + ').')
+      const blob = await response.blob()
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'sentinelps-backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.sqlite3'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+      setBackupStatus('Backup downloaded. Keep this file private; it contains endpoint telemetry.')
+    } catch (error) {
+      setBackupStatus(error instanceof Error ? error.message : 'Backup export failed.')
+    } finally { setBackupBusy(false) }
+  }
 
   const runBackendAnalysis = async () => {
     const base = apiBase.trim().replace(/\/$/, '')
@@ -362,6 +388,7 @@ function App() {
               <button className="primary-btn" onClick={() => void connectLocalApi()} disabled={apiBusy}>{apiBusy ? 'Connecting…' : 'Connect & load events'}</button>
             </div>
             <div className="api-status-line"><span className={(apiStatus.startsWith('Connected') || apiStatus.startsWith('LIVE')) ? 'api-status-dot connected' : 'api-status-dot'} />{apiStatus}</div>
+            <div className="api-backup-row"><button className="primary-btn" onClick={() => void downloadDatabaseBackup()} disabled={backupBusy || !apiToken.trim()}>{backupBusy ? 'Preparing backup…' : 'Download secure DB backup'}</button><span className="api-backup-status">{backupStatus}</span></div>
             {apiSummary && <div className="api-summary"><span>PowerShell events <b>{apiSummary.total}</b></span><span>PS critical <b>{apiSummary.critical}</b></span><span>PS high <b>{apiSummary.high}</b></span><span>File events <b>{apiSummary.file_behavior.total}</b></span><span>File alerts <b>{apiSummary.file_behavior.critical + apiSummary.file_behavior.high}</b></span></div>}
             <p className="api-help">Connect to the live Railway API using the bearer token, then run scripts/Collect-SentinelPS.ps1 on an authorized Windows machine. Live telemetry refreshes every 10 seconds. The collector reads Event ID 4104 only; it does not execute commands or block processes.</p>
           </div>
