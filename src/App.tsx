@@ -391,7 +391,7 @@ function App() {
             <div className="api-fields">
               <label>API URL<input value={apiBase} onChange={(event) => setApiBase(event.target.value)} placeholder="http://127.0.0.1:8000" /></label>
               <label>Bearer token<input type="password" value={apiToken} onChange={(event) => setApiToken(event.target.value)} placeholder="Paste the local API token" autoComplete="off" /></label>
-              <button className="primary-btn" onClick={connectLocalApi} disabled={apiBusy}>{apiBusy ? 'Connecting…' : 'Connect & load events'}</button>
+              <button className="primary-btn" onClick={() => void connectLocalApi()} disabled={apiBusy}>{apiBusy ? 'Connecting…' : 'Connect & load events'}</button>
             </div>
             <div className="api-status-line"><span className={apiStatus.startsWith('Connected') ? 'api-status-dot connected' : 'api-status-dot'} />{apiStatus}</div>
             {apiSummary && <div className="api-summary"><span>PowerShell events <b>{apiSummary.total}</b></span><span>PS critical <b>{apiSummary.critical}</b></span><span>PS high <b>{apiSummary.high}</b></span><span>File events <b>{apiSummary.file_behavior.total}</b></span><span>File alerts <b>{apiSummary.file_behavior.critical + apiSummary.file_behavior.high}</b></span></div>}
