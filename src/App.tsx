@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import './App.css'
 
 type Verdict = 'CRITICAL' | 'HIGH' | 'BENIGN'
@@ -127,6 +127,7 @@ function App() {
   const [apiBase, setApiBase] = useState('https://sentinelps-production.up.railway.app')
   const [apiToken, setApiToken] = useState('')
   const [apiStatus, setApiStatus] = useState('Not connected')
+  const [apiConnected, setApiConnected] = useState(false)
   const [apiBusy, setApiBusy] = useState(false)
   const [backendAnalysisBusy, setBackendAnalysisBusy] = useState(false)
   const [backendAnalysisStatus, setBackendAnalysisStatus] = useState('Live Railway API demo is available without sharing a secret token.')
@@ -166,18 +167,21 @@ function App() {
     setActiveTab('evaluator')
   }
 
-  const connectLocalApi = async () => {
-    const base = apiBase.trim().replace(/\/$/, '')
-    if (!base || !apiToken.trim()) {
-      setApiStatus('Enter the local API URL and bearer token')
+  const connectLocalApi = useCallback(async (silent = false) => {
+    const base = apiBase.trim().replace(/\\/$/, '')
+    const token = apiToken.trim()
+    if (!base || !token) {
+      if (!silent) setApiStatus('Enter the live API URL and bearer token')
       return
     }
-    setApiBusy(true)
-    setApiStatus('Connecting…')
+    if (!silent) {
+      setApiBusy(true)
+      setApiStatus('Connecting to live telemetry…')
+    }
     try {
       const health = await fetch(`${base}/health`)
       if (!health.ok) throw new Error('Health check failed')
-      const headers = { Authorization: `Bearer ${apiToken.trim()}` }
+      const headers = { Authorization: `Bearer ${token}` }
       const [summaryResponse, eventsResponse, behaviorResponse, incidentsResponse] = await Promise.all([
         fetch(`${base}/api/summary`, { headers }),
         fetch(`${base}/api/events?limit=100`, { headers }),
@@ -185,8 +189,8 @@ function App() {
         fetch(`${base}/api/incidents?limit=100`, { headers }),
       ])
       const protectedResponses = [summaryResponse, eventsResponse, behaviorResponse, incidentsResponse]
-      if (protectedResponses.some((response) => response.status === 401)) throw new Error('Token rejected. Check the token used to start the API.')
-      if (protectedResponses.some((response) => response.status === 503)) throw new Error('Protected API is unavailable. Set SENTINELPS_API_TOKEN in the backend terminal and restart the API.')
+      if (protectedResponses.some((response) => response.status === 401)) throw new Error('Token rejected. Check the collector/API token.')
+      if (protectedResponses.some((response) => response.status === 503)) throw new Error('Protected API is unavailable. Check the Railway API token configuration.')
       if (protectedResponses.some((response) => !response.ok)) throw new Error('API request failed')
       const summary = await summaryResponse.json()
       const payload = await eventsResponse.json()
@@ -233,14 +237,25 @@ function App() {
         .sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp))
         .slice(0, 100)
       setLogs(combinedLogs)
-      setApiStatus(`Connected · ${liveLogs.length} PowerShell + ${fileLogs.length} file events loaded`)
-      setNotice('Connected to the local API. Alerts are detections only; no endpoint response is performed.')
+      setApiConnected(true)
+      if (!silent) {
+        setApiStatus(`LIVE · ${liveLogs.length} PowerShell + ${fileLogs.length} file events · auto-refresh every 10s`)
+        setNotice('Connected to live Railway telemetry. Alerts are detections only; no endpoint response is performed.')
+      }
     } catch (error) {
-      setApiStatus(error instanceof Error ? error.message : 'Connection failed')
+      const message = error instanceof Error ? error.message : 'Connection failed'
+      setApiConnected(false)
+      setApiStatus(silent ? `Connection lost · ${message}` : message)
     } finally {
-      setApiBusy(false)
+      if (!silent) setApiBusy(false)
     }
-  }
+  }, [apiBase, apiToken])
+
+  useEffect(() => {
+    if (!apiConnected) return
+    const timer = window.setInterval(() => { void connectLocalApi(true) }, 10_000)
+    return () => window.clearInterval(timer)
+  }, [apiConnected, connectLocalApi])
 
   const runBackendAnalysis = async () => {
     const base = apiBase.trim().replace(/\/$/, '')
