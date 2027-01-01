@@ -451,11 +451,13 @@ body{
 }
 .app-shell{position:relative;z-index:1;background:transparent!important}
 body::before{
-  content:"";position:fixed;inset:-18%;z-index:-1;pointer-events:none;
+  content:"";position:fixed;inset:-18%;z-index:0;pointer-events:none;
   background:
     radial-gradient(ellipse 32% 35% at 50% 48%,rgba(22,166,210,.15),transparent 72%),
     radial-gradient(ellipse 28% 32% at 47% 52%,rgba(145,45,190,.12),transparent 74%),
     radial-gradient(ellipse 22% 24% at 55% 48%,rgba(225,45,137,.09),transparent 75%),
+    radial-gradient(ellipse 10% 12% at 50% 48%,rgba(61,218,245,.12),transparent 78%),
+    radial-gradient(ellipse 15% 17% at 50% 48%,rgba(130,66,220,.08),transparent 80%),
     radial-gradient(circle at 18% 24%,rgba(70,190,230,.13) 0 1px,transparent 2px),
     radial-gradient(circle at 78% 34%,rgba(205,90,220,.14) 0 1px,transparent 2px),
     radial-gradient(circle at 27% 76%,rgba(75,190,230,.12) 0 1px,transparent 2px),
@@ -463,7 +465,7 @@ body::before{
   filter:blur(1px);animation:cyber-core-breathe 13s ease-in-out infinite alternate;
 }
 body::after{
-  content:"";position:fixed;z-index:-1;pointer-events:none;
+  content:"";position:fixed;z-index:0;pointer-events:none;
   width:min(68vw,760px);height:min(68vw,760px);max-height:82vh;max-width:82vh;
   left:50%;top:48%;transform:translate(-50%,-50%);
   border-radius:50%;
