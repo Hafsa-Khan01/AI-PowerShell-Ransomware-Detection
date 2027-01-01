@@ -318,7 +318,7 @@ html,body{min-height:100%;background:#05060b;color:#eaf5ff}#root{min-height:100%
 body{
   background-color:#05060b;
   background-image:linear-gradient(180deg,rgba(3,5,12,.16),rgba(3,5,12,.38)),url('/AI-PowerShell-Ransomware-Detection/assets/sentinel-lock-bg.png.jpg');
-  background-position:center center;background-size:contain;background-attachment:fixed;background-repeat:no-repeat;
+  background-position:center center;background-size:100% 100vh;background-attachment:fixed;background-repeat:no-repeat;
 }
 body::before,body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none}
 body::before{
@@ -399,5 +399,5 @@ a{color:#55eaff}
 button:focus-visible,textarea:focus-visible{outline-color:#ff4fa3}
 @keyframes neon-atmosphere{0%{opacity:.55;transform:scale(1)}100%{opacity:1;transform:scale(1.07)}}
 @keyframes neon-sweep{0%{background-position:120% 0}100%{background-position:-120% 0}}
-@media(max-width:700px){body{background-position:center center;background-size:contain;background-attachment:scroll}.main{padding-top:24px}}
+@media(max-width:700px){body{background-position:center center;background-size:100% 100vh;background-attachment:scroll}.main{padding-top:24px}}
 @media(prefers-reduced-motion:reduce){body::before,body::after{animation:none!important}}
