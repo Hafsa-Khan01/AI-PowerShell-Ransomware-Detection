@@ -168,7 +168,7 @@ function App() {
   }
 
   const connectLocalApi = useCallback(async (silent = false) => {
-    const base = apiBase.trim().replace(/\\/$/, '')
+    const base = apiBase.trim().replace(/\/$/, '')
     const token = apiToken.trim()
     if (!base || !token) {
       if (!silent) setApiStatus('Enter the live API URL and bearer token')
