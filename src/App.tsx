@@ -315,7 +315,7 @@ function App() {
       <header className="topbar">
         <button className="mobile-menu-toggle" onClick={() => setSidebarOpen((open) => !open)} aria-label="Toggle navigation" aria-expanded={sidebarOpen}>☰</button>
         <div className="brand">
-          <div className="brand-mark" aria-label="SentinelPS key and star logo"><svg className="brand-key-icon" viewBox="0 0 32 32" aria-hidden="true"><circle cx="10" cy="11" r="6" fill="none" stroke="currentColor" strokeWidth="2.4"/><circle cx="10" cy="11" r="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M14.5 15.5 27 28m-4-4 3-3m-7-1 3-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg><span>✦</span></div>
+          <div className="brand-mark" aria-label="SentinelPS key and star logo"><svg className="brand-key-icon" viewBox="0 0 32 32" aria-hidden="true"><circle cx="10" cy="11" r="6" fill="none" stroke="currentColor" strokeWidth="2.4"/><circle cx="10" cy="11" r="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M14.5 15.5 27 28m-4-4 3-3m-7-1 3-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
           <div>
             <div className="brand-title">Sentinel<span>PS</span></div>
             <div className="brand-subtitle">POWERSHELL THREAT DETECTION LAB</div>
