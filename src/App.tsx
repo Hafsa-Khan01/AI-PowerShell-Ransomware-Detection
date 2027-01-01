@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import './App.css'
 
 type Verdict = 'CRITICAL' | 'HIGH' | 'BENIGN'
@@ -130,13 +130,6 @@ function App() {
   const [mlCommand, setMlCommand] = useState('Get-Service')
   const [mlStatus, setMlStatus] = useState('Train the optional baseline model on the backend to enable ML analysis.')
   const [mlBusy, setMlBusy] = useState(false)
-
-  const counts = useMemo(() => ({
-    total: logs.length,
-    critical: logs.filter((item) => item.verdict === 'CRITICAL').length,
-    benign: logs.filter((item) => item.verdict === 'BENIGN').length,
-    high: logs.filter((item) => item.verdict === 'HIGH').length,
-  }), [logs])
 
   const runAnalysis = (value = commandInput) => {
     const finding = analyzeCommand(value)
