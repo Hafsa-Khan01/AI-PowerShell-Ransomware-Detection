@@ -129,7 +129,7 @@ function App() {
   const [apiStatus, setApiStatus] = useState('Not connected')
   const [apiBusy, setApiBusy] = useState(false)
   const [backendAnalysisBusy, setBackendAnalysisBusy] = useState(false)
-  const [backendAnalysisStatus, setBackendAnalysisStatus] = useState('Optional: enter the API bearer token to analyze with the backend rules.')
+  const [backendAnalysisStatus, setBackendAnalysisStatus] = useState('Live Railway API demo is available without sharing a secret token.')
   const [apiSummary, setApiSummary] = useState<{total:number;critical:number;high:number;benign:number;file_behavior:{total:number;critical:number;high:number;benign:number}} | null>(null)
   const [incidents, setIncidents] = useState<Incident[]>([])
   const [mlCommand, setMlCommand] = useState('Get-Service')
@@ -245,21 +245,24 @@ function App() {
   const runBackendAnalysis = async () => {
     const base = apiBase.trim().replace(/\/$/, '')
     const token = apiToken.trim()
-    if (!base || !token) {
-      setBackendAnalysisStatus('Enter the local API URL and bearer token first.')
+    if (!base) {
+      setBackendAnalysisStatus('The live API URL is missing.')
       return
     }
 
     setBackendAnalysisBusy(true)
-    setBackendAnalysisStatus('Sending command text to the local API for analysis…')
+    setBackendAnalysisStatus('Sending command text to the live Railway detection API…')
     try {
-      const response = await fetch(base + '/api/analyze', {
+      const endpoint = token ? '/api/analyze' : '/api/demo/analyze'
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (token) headers.Authorization = 'Bearer ' + token
+      const response = await fetch(base + endpoint, {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ command: commandInput }),
       })
-      const payload = await response.json() as { detail?: string; finding?: Finding }
-      if (!response.ok || !payload.finding) throw new Error(payload.detail || 'Backend analysis failed')
+      const payload = await response.json() as { detail?: string; finding?: Finding; analysis_mode?: string; command_executed?: boolean }
+      if (!response.ok || !payload.finding) throw new Error(payload.detail || 'Live backend analysis failed')
 
       const finding = payload.finding
       setResult(finding)
@@ -268,8 +271,8 @@ function App() {
         id: 'API-ANALYSIS-' + Date.now(),
         timestamp: timeNow(),
         pid: null,
-        context: 'Rule engine analysis · no process context',
-        user: 'LOCAL API / RULE ENGINE',
+        context: 'Railway API rule analysis · no process context',
+        user: 'LIVE RAILWAY API / RULE ENGINE',
         command: commandInput.trim() || '(empty input)',
         score: finding.score,
         verdict: finding.verdict,
@@ -279,11 +282,11 @@ function App() {
         source: 'LOCAL API ANALYSIS',
       }
       setLogs((previous) => [entry, ...previous].slice(0, 100))
-      setBackendAnalysisStatus('Backend analysis complete · ' + finding.verdict + ' · score ' + finding.score)
-      setNotice('The local FastAPI rule engine analyzed the text. No command was executed.')
+      setBackendAnalysisStatus('LIVE API analysis complete · ' + finding.verdict + ' · score ' + finding.score)
+      setNotice('Railway FastAPI analyzed the command text. No command was executed or persisted.')
       setActiveTab('evaluator')
     } catch (error) {
-      setBackendAnalysisStatus(error instanceof Error ? error.message : 'Backend analysis failed')
+      setBackendAnalysisStatus(error instanceof Error ? error.message : 'Live backend analysis failed')
     } finally {
       setBackendAnalysisBusy(false)
     }
@@ -315,7 +318,7 @@ function App() {
       <header className="topbar">
         <button className="mobile-menu-toggle" onClick={() => setSidebarOpen((open) => !open)} aria-label="Toggle navigation" aria-expanded={sidebarOpen}>☰</button>
         <div className="brand">
-          <div className="brand-mark" aria-label="SentinelPS key and star logo"><svg className="brand-key-icon" viewBox="0 0 32 32" aria-hidden="true"><circle cx="10" cy="11" r="6" fill="none" stroke="currentColor" strokeWidth="2.4"/><circle cx="10" cy="11" r="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M14.5 15.5 27 28m-4-4 3-3m-7-1 3-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
+          <div className="brand-mark" aria-label="SentinelPS key logo"><svg className="brand-key-icon" viewBox="0 0 32 32" aria-hidden="true"><circle cx="10" cy="11" r="6" fill="none" stroke="currentColor" strokeWidth="2.4"/><circle cx="10" cy="11" r="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M14.5 15.5 27 28m-4-4 3-3m-7-1 3-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
           <div>
             <div className="brand-title">Sentinel<span>PS</span></div>
             <div className="brand-subtitle">POWERSHELL THREAT DETECTION LAB</div>
@@ -401,7 +404,7 @@ function App() {
                   <span className="muted">{commandInput.length} characters</span>
                   <div className="analysis-actions">
                     <button className="primary-btn" onClick={() => runAnalysis()}><span>⌕</span> Analyze locally</button>
-                    <button className="secondary-btn" onClick={runBackendAnalysis} disabled={backendAnalysisBusy || !apiToken.trim()}>{backendAnalysisBusy ? 'Analyzing…' : 'Analyze with API'}</button>
+                    <button className="secondary-btn" onClick={runBackendAnalysis} disabled={backendAnalysisBusy}>{backendAnalysisBusy ? 'Analyzing…' : 'Analyze with live API'}</button>
                   </div>
                 </div>
                 <p className="analysis-api-status" role="status">{backendAnalysisStatus}</p>
