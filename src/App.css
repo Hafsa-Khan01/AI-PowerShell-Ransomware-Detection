@@ -113,3 +113,66 @@ a{color:#d19aff}
   .analysis-actions{width:100%;justify-content:stretch}
   .analysis-actions button{flex:1}
 }
+
+
+/* SentinelPS visual layer: inward tunnel, glass surfaces and soft rose/violet ribbons. */
+:root{
+  --cyan:#d3a1ff;
+  --amber:#f5df91;
+  --panel:rgba(24,14,28,.78);
+}
+body{
+  background:
+    radial-gradient(ellipse at 50% 48%,rgba(246,220,151,.10),transparent 15%),
+    radial-gradient(ellipse at 50% 50%,rgba(178,103,235,.18),transparent 38%),
+    radial-gradient(ellipse at 18% 18%,rgba(220,126,170,.17),transparent 34%),
+    radial-gradient(ellipse at 82% 82%,rgba(115,76,191,.17),transparent 34%),
+    #0b0710;
+  background-attachment:fixed;
+}
+.app-shell::before{
+  content:"";
+  position:fixed;
+  inset:-22%;
+  z-index:-1;
+  pointer-events:none;
+  background:
+    repeating-radial-gradient(ellipse at 50% 50%,rgba(218,171,255,.14) 0 1px,transparent 2px 34px),
+    conic-gradient(from 20deg at 50% 50%,transparent 0 12%,rgba(224,131,179,.14) 15%,transparent 22% 42%,rgba(165,119,255,.14) 47%,transparent 56% 75%,rgba(245,223,145,.10) 80%,transparent 88%);
+  filter:blur(1px) drop-shadow(0 0 22px rgba(178,103,235,.20));
+  transform:perspective(900px) rotateX(12deg) scale(1.04);
+  animation:sentinel-tunnel-drift 34s linear infinite;
+  opacity:.72;
+}
+.app-shell::after{
+  content:"";
+  position:fixed;
+  inset:-15%;
+  z-index:-1;
+  pointer-events:none;
+  background:
+    linear-gradient(118deg,transparent 31%,rgba(239,153,202,.10) 39%,rgba(255,255,255,.035) 42%,transparent 48%),
+    linear-gradient(302deg,transparent 36%,rgba(171,132,255,.12) 44%,rgba(255,255,255,.035) 47%,transparent 54%);
+  filter:blur(20px);
+  animation:sentinel-ribbons 18s ease-in-out infinite alternate;
+}
+@keyframes sentinel-tunnel-drift{
+  from{transform:perspective(900px) rotateX(12deg) rotate(0deg) scale(1.04)}
+  to{transform:perspective(900px) rotateX(12deg) rotate(360deg) scale(1.04)}
+}
+@keyframes sentinel-ribbons{
+  from{transform:translate3d(-2%,1%,0) scale(.98)}
+  to{transform:translate3d(2%,-1%,0) scale(1.04)}
+}
+.metrics-grid .metric-card,.panel,.status-card{
+  backdrop-filter:blur(18px);
+  background:linear-gradient(145deg,rgba(31,19,37,.82),rgba(15,10,22,.78));
+  border-color:rgba(213,161,255,.20);
+  box-shadow:0 16px 42px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.045);
+}
+.metric-card:hover,.panel:hover{border-color:rgba(213,161,255,.38)}
+.tab.active{color:#ead6ff;border-bottom-color:#d3a1ff}
+button:focus-visible,textarea:focus-visible{outline-color:#e4c1ff}
+@media(prefers-reduced-motion:reduce){
+  .app-shell::before,.app-shell::after{animation:none!important}
+}
