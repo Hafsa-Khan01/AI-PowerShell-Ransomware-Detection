@@ -136,21 +136,9 @@ function App() {
     setCommandInput(value)
     setResult(finding)
     const isThreat = finding.verdict !== 'BENIGN'
-    const entry: LogEntry = {
-      id: `LOG-${Date.now().toString().slice(-6)}`,
-      timestamp: timeNow(),
-      pid: null,
-      user: 'DEMO\\InteractiveSession',
-      command: value.trim() || '(empty input)',
-      score: finding.score,
-      verdict: finding.verdict,
-      mitre: finding.mitre,
-      action: isThreat ? 'REVIEW REQUIRED' : 'MONITOR ONLY',
-      details: finding.details,
-      source: 'LOCAL RULE ANALYSIS',
-    }
-    setLogs((previous) => [entry, ...previous].slice(0, 100))
-    setNotice(isThreat ? 'Threat flagged for analyst review. No process was terminated.' : 'Low-risk result recorded by the local browser rule engine.')
+    setNotice(isThreat
+      ? 'Local preview only: a rule matched this text. This result was not sent to the backend and is not endpoint telemetry.'
+      : 'Local preview only: no configured browser rule matched. This result was not saved as endpoint telemetry.')
     setActiveTab('evaluator')
   }
 
@@ -269,21 +257,9 @@ function App() {
       const finding = payload.finding
       setResult(finding)
       const isThreat = finding.verdict !== 'BENIGN'
-      const entry: LogEntry = {
-        id: 'API-ANALYSIS-' + Date.now(),
-        timestamp: timeNow(),
-        pid: null,
-        context: 'Railway API rule analysis · no process context',
-        user: 'LIVE RAILWAY API / RULE ENGINE',
-        command: commandInput.trim() || '(empty input)',
-        score: finding.score,
-        verdict: finding.verdict,
-        mitre: finding.mitre,
-        action: isThreat ? 'ALERT · REVIEW' : 'MONITOR ONLY',
-        details: finding.details,
-        source: 'LOCAL API ANALYSIS',
-      }
-      setLogs((previous) => [entry, ...previous].slice(0, 100))
+      setBackendAnalysisStatus('Live API analysis complete · ' + finding.verdict + ' · score ' + finding.score + ' · preview only, not persisted as endpoint telemetry')
+      setNotice('Railway FastAPI analyzed the command text. It was not executed or persisted as an endpoint event.')
+      setActiveTab('evaluator')
       setBackendAnalysisStatus('LIVE API analysis complete · ' + finding.verdict + ' · score ' + finding.score)
       setNotice('Railway FastAPI analyzed the command text. No command was executed or persisted.')
       setActiveTab('evaluator')
