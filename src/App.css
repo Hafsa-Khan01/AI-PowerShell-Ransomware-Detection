@@ -727,3 +727,56 @@ th{
 .sidebar-link.active{border-color:rgba(255,145,205,.48)!important;color:#fff!important}
 .sidebar-link.active .sidebar-icon{color:#ff91c8!important}
 .sidebar-bottom{background:transparent!important}
+
+
+/* HARD OVERRIDE: the WORKSPACE rail itself must be fully transparent. */
+.workspace-shell,
+.workspace-shell > .sidebar,
+.workspace-shell > aside.sidebar,
+.sidebar,
+.sidebar::before,
+.sidebar::after,
+.sidebar.mobile-open,
+.sidebar:hover,
+.sidebar:focus-within,
+.sidebar-bottom,
+.sidebar-status {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.sidebar {
+  border-right: 1px solid rgba(255,145,205,.24) !important;
+}
+.sidebar-link,
+.sidebar-link:hover,
+.sidebar-link:focus,
+.sidebar-link.active,
+.sidebar-link:active {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.sidebar-link:hover,
+.sidebar-link:focus-visible,
+.sidebar-link.active {
+  border-color: rgba(255,145,205,.52) !important;
+}
+.sidebar-link.active {
+  box-shadow: inset 2px 0 #ff91c8 !important;
+}
+@media (max-width:760px) {
+  .sidebar.mobile-open {
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
