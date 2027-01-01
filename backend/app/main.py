@@ -22,9 +22,21 @@ API_TOKEN = os.getenv("SENTINELPS_API_TOKEN", "")
 MODEL_PATH = BASE_DIR / "models" / "powershell_baseline.joblib"
 
 app = FastAPI(title="SentinelPS Local Telemetry API", version="0.2.0", description="Local defensive PowerShell telemetry and explainable detection. Does not execute or block commands.")
+DEFAULT_ALLOWED_ORIGINS = [
+    "https://hafsa-khan01.github.io",
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+    "http://127.0.0.1:4173",
+    "http://localhost:4173",
+]
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("SENTINELPS_ALLOWED_ORIGINS", ",".join(DEFAULT_ALLOWED_ORIGINS)).split(",")
+    if origin.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
