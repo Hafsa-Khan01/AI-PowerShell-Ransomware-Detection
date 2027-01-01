@@ -14,7 +14,7 @@ type LogEntry = {
   mitre: string
   action: string
   details: string
-  source?: 'DEMO SAMPLE' | 'WINDOWS EVENT LOG' | 'FILE BEHAVIOR' | 'LOCAL API ANALYSIS'
+  source?: 'DEMO SAMPLE' | 'WINDOWS EVENT LOG' | 'FILE BEHAVIOR' | 'LOCAL API ANALYSIS' | 'LOCAL RULE ANALYSIS'
 }
 type Incident = { id: number; timestamp: string; computer: string; source: string; verdict: string; score: number; explanation: string; evidence: string }
 type Finding = {
@@ -158,9 +158,10 @@ function App() {
       mitre: finding.mitre,
       action: isThreat ? 'REVIEW REQUIRED' : 'MONITOR ONLY',
       details: finding.details,
+      source: 'LOCAL RULE ANALYSIS',
     }
     setLogs((previous) => [entry, ...previous].slice(0, 100))
-    setNotice(isThreat ? 'Threat flagged for analyst review. No process was terminated.' : 'Low-risk result recorded in demo telemetry.')
+    setNotice(isThreat ? 'Threat flagged for analyst review. No process was terminated.' : 'Low-risk result recorded by the local browser rule engine.')
     setActiveTab('evaluator')
   }
 
