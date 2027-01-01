@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$ApiBase = 'http://127.0.0.1:8000',
+    [string]$ApiBase = 'https://sentinelps-production.up.railway.app',
     [int]$SinceMinutes = 15,
     [switch]$Watch,
     [int]$PollSeconds = 15
@@ -23,6 +23,7 @@ $lastSuccessfulRecordTime = $null
 Write-Host 'SentinelPS read-only PowerShell telemetry collector' -ForegroundColor Cyan
 Write-Host "Source: $logName (Event ID 4104); API: $ApiBase"
 Write-Host 'Reads existing event logs only. It does not execute, stop, or modify processes.' -ForegroundColor Yellow
+Write-Host 'Use only on a Windows machine you own or are authorized to monitor. Event text may contain sensitive data.' -ForegroundColor Yellow
 
 while ($true) {
     $startTime = if ($lastSuccessfulRecordTime) { $lastSuccessfulRecordTime.AddSeconds(-1) } else { (Get-Date).AddMinutes(-$SinceMinutes) }
