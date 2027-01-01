@@ -38,9 +38,19 @@ if (-not $SkipDependencyInstall) {
         finally { Pop-Location }
     }
 
-    Write-Host 'Checking backend dependencies...' -ForegroundColor Cyan
-    & $venvPython -m pip install -r (Join-Path $backend 'requirements.txt')
-    if ($LASTEXITCODE -ne 0) { throw 'Backend dependency installation failed.' }
+    $requirements = Join-Path $backend 'requirements.txt'
+    $requirementsHash = (Get-FileHash -LiteralPath $requirements -Algorithm SHA256).Hash
+    $dependencyMarker = Join-Path $backend '.venv\.sentinelps-requirements.sha256'
+    $installedHash = if (Test-Path -LiteralPath $dependencyMarker) { (Get-Content -LiteralPath $dependencyMarker -Raw).Trim() } else { '' }
+    if ($installedHash -ne $requirementsHash) {
+        Write-Host 'Installing or updating backend dependencies...' -ForegroundColor Cyan
+        & $venvPython -m pip install -r $requirements
+        if ($LASTEXITCODE -ne 0) { throw 'Backend dependency installation failed.' }
+        Set-Content -LiteralPath $dependencyMarker -Value $requirementsHash -Encoding ASCII
+    }
+    else {
+        Write-Host 'Backend dependencies already prepared; skipping network installation.' -ForegroundColor Green
+    }
 }
 
 if (-not (Test-Path -LiteralPath $venvPython)) {
