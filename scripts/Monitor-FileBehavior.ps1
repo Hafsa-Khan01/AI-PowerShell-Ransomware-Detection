@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory = $true)]
     [string]$MonitorPath,
-    [string]$ApiBase = 'http://127.0.0.1:8000'
+    [string]$ApiBase = 'https://sentinelps-production.up.railway.app'
 )
 
 $ErrorActionPreference = 'Stop'
