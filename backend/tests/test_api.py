@@ -244,3 +244,30 @@ def test_suspicious_extension_burst_is_critical_and_groups_the_window(tmp_path, 
     assert listing.status_code == 200
     assert listing.json()["count"] == 8
     assert all(item["verdict"] == "CRITICAL" for item in listing.json()["events"])
+
+
+def test_database_backup_requires_auth():
+    response = client.get("/api/backup")
+    assert response.status_code == 401
+
+
+def test_database_backup_downloads_consistent_sqlite_snapshot(tmp_path, monkeypatch):
+    database_path = tmp_path / "backup-source.db"
+    monkeypatch.setattr(main, "DB_PATH", database_path)
+    event = {
+        "source_event_id": "BACKUPPC:4104-1",
+        "timestamp": "2026-10-23T12:00:00Z",
+        "computer": "BACKUPPC",
+        "command_text": "Get-Service",
+    }
+    inserted = client.post("/api/events", headers=AUTH, json={"events": [event]})
+    assert inserted.status_code == 200
+
+    response = client.get("/api/backup", headers=AUTH)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/vnd.sqlite3")
+    backup_path = tmp_path / "downloaded-backup.sqlite3"
+    backup_path.write_bytes(response.content)
+    with sqlite3.connect(backup_path) as backup:
+        count = backup.execute("SELECT COUNT(*) FROM endpoint_events").fetchone()[0]
+    assert count == 1
