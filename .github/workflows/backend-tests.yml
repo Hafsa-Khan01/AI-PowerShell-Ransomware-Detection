@@ -2,9 +2,9 @@ name: SentinelPS validation
 
 on:
   push:
-    branches: [main, "feature/**", "fix/**", "design/**", "feat/**"]
+    branches: [main, "feature/**", "fix/**", "design/**", "feat/**", "work/**", "showcase/**"]
   pull_request:
-    branches: [main, "fix/**"]
+    branches: [main, "fix/**", "work/**", "showcase/**"]
 
 jobs:
   frontend:
@@ -49,7 +49,8 @@ jobs:
         run: |
           $files = @(
             "scripts/Collect-SentinelPS.ps1",
-            "scripts/Monitor-FileBehavior.ps1"
+            "scripts/Monitor-FileBehavior.ps1",
+            "scripts/Start-SentinelPS.ps1"
           )
           foreach ($file in $files) {
             $tokens = $null
@@ -64,4 +65,50 @@ jobs:
               throw "PowerShell syntax validation failed: $file"
             }
             Write-Host "PowerShell syntax OK: $file"
+          }
+
+  windows-runtime-smoke:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install minimal Windows API runtime dependencies
+        run: python -m pip install "fastapi>=0.115,<1.0" "uvicorn>=0.30,<1.0" "pydantic>=2.8,<3.0"
+      - name: Start local API and verify Windows runtime
+        shell: pwsh
+        env:
+          SENTINELPS_API_TOKEN: sentinelps-windows-ci-token
+          SENTINELPS_DB_PATH: ${{ runner.temp }}\\sentinelps-windows-ci.db
+          PYTHONPATH: ${{ github.workspace }}\\backend
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $server = Start-Process -FilePath python -ArgumentList @('-m','uvicorn','app.main:app','--host','127.0.0.1','--port','8765') -PassThru -WindowStyle Hidden
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              if ($server.HasExited) { throw "SentinelPS API exited early with code $($server.ExitCode)" }
+              try {
+                $health = Invoke-RestMethod -Uri 'http://127.0.0.1:8765/health' -TimeoutSec 2
+                if ($health.status -eq 'ok') { $ready = $true; break }
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw 'SentinelPS API did not become healthy on Windows.' }
+
+            $headers = @{ Authorization = "Bearer $env:SENTINELPS_API_TOKEN" }
+            $body = @{ command = 'vssadmin.exe delete shadows /all /quiet' } | ConvertTo-Json
+            $analysis = Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8765/api/analyze' -Headers $headers -ContentType 'application/json' -Body $body
+            if ($analysis.command_executed -ne $false) { throw 'Safety invariant failed: analysis must never execute the submitted command.' }
+            if ($analysis.finding.verdict -ne 'CRITICAL') { throw "Expected CRITICAL analysis result, got $($analysis.finding.verdict)" }
+
+            $unauthorized = Invoke-WebRequest -Uri 'http://127.0.0.1:8765/api/summary' -SkipHttpErrorCheck
+            if ($unauthorized.StatusCode -ne 401) { throw "Expected protected API to return 401 without token; got $($unauthorized.StatusCode)" }
+            Write-Host 'Windows runtime smoke test passed: API health, authenticated analysis, non-execution safety, and auth enforcement.'
+          }
+          finally {
+            if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force }
           }

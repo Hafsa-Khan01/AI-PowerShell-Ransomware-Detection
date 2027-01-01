@@ -5,12 +5,15 @@ import hmac
 import json
 import os
 import sqlite3
+import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.background import BackgroundTask
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
@@ -22,9 +25,21 @@ API_TOKEN = os.getenv("SENTINELPS_API_TOKEN", "")
 MODEL_PATH = BASE_DIR / "models" / "powershell_baseline.joblib"
 
 app = FastAPI(title="SentinelPS Local Telemetry API", version="0.2.0", description="Local defensive PowerShell telemetry and explainable detection. Does not execute or block commands.")
+DEFAULT_ALLOWED_ORIGINS = [
+    "https://hafsa-khan01.github.io",
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+    "http://127.0.0.1:4173",
+    "http://localhost:4173",
+]
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("SENTINELPS_ALLOWED_ORIGINS", ",".join(DEFAULT_ALLOWED_ORIGINS)).split(",")
+    if origin.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
@@ -96,6 +111,10 @@ class AnalyzeRequest(BaseModel):
     command: str = Field(max_length=100_000)
 
 
+class DemoAnalyzeRequest(BaseModel):
+    command: str = Field(min_length=1, max_length=4_096)
+
+
 class TimestampedEvent(BaseModel):
     timestamp: str = Field(min_length=1, max_length=100)
 
@@ -141,6 +160,17 @@ def health() -> dict:
 @app.post("/api/analyze")
 def analyze(payload: AnalyzeRequest, _: None = Depends(require_token)) -> dict:
     return {"analysis_mode": "explainable_rules", "command_executed": False, "finding": analyze_command(payload.command)}
+
+
+@app.post("/api/demo/analyze")
+def demo_analyze(payload: DemoAnalyzeRequest) -> dict:
+    """Public, read-only demo analysis. It never executes or stores submitted text."""
+    return {
+        "analysis_mode": "public_demo_rules",
+        "command_executed": False,
+        "persisted": False,
+        "finding": analyze_command(payload.command),
+    }
 
 
 @app.post("/api/ml/analyze")
@@ -287,3 +317,36 @@ def summary(_: None = Depends(require_token)) -> dict:
             "benign": behavior_counts.get("benign", 0),
         },
     }
+
+
+@app.get("/api/backup")
+def download_database_backup(_: None = Depends(require_token)) -> FileResponse:
+    """Download a consistent SQLite snapshot; protected because it contains endpoint telemetry."""
+    file_descriptor, backup_path = tempfile.mkstemp(prefix="sentinelps-backup-", suffix=".sqlite3")
+    os.close(file_descriptor)
+    source = None
+    destination = None
+    try:
+        source = connect_db()
+        destination = sqlite3.connect(backup_path)
+        source.backup(destination)
+        destination.close()
+        destination = None
+        source.close()
+        source = None
+    except Exception:
+        if destination is not None:
+            destination.close()
+        if source is not None:
+            source.close()
+        if os.path.exists(backup_path):
+            os.unlink(backup_path)
+        raise
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-UTC")
+    return FileResponse(
+        backup_path,
+        media_type="application/vnd.sqlite3",
+        filename=f"sentinelps-backup-{stamp}.sqlite3",
+        background=BackgroundTask(os.unlink, backup_path),
+    )

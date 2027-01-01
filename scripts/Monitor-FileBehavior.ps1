@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory = $true)]
     [string]$MonitorPath,
-    [string]$ApiBase = 'http://127.0.0.1:8000'
+    [string]$ApiBase = 'https://sentinelps-production.up.railway.app'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -56,17 +56,17 @@ $sendEvent = {
     }
 }.GetNewClosure()
 
-$created = Register-ObjectEvent -InputObject $watcher -EventName Created -Action {
-    & $using:sendEvent 'created' $Event.SourceEventArgs.FullPath
+$created = Register-ObjectEvent -InputObject $watcher -EventName Created -MessageData $sendEvent -Action {
+    & $Event.MessageData 'created' $Event.SourceEventArgs.FullPath
 }
-$changed = Register-ObjectEvent -InputObject $watcher -EventName Changed -Action {
-    & $using:sendEvent 'changed' $Event.SourceEventArgs.FullPath
+$changed = Register-ObjectEvent -InputObject $watcher -EventName Changed -MessageData $sendEvent -Action {
+    & $Event.MessageData 'changed' $Event.SourceEventArgs.FullPath
 }
-$deleted = Register-ObjectEvent -InputObject $watcher -EventName Deleted -Action {
-    & $using:sendEvent 'deleted' $Event.SourceEventArgs.FullPath
+$deleted = Register-ObjectEvent -InputObject $watcher -EventName Deleted -MessageData $sendEvent -Action {
+    & $Event.MessageData 'deleted' $Event.SourceEventArgs.FullPath
 }
-$renamed = Register-ObjectEvent -InputObject $watcher -EventName Renamed -Action {
-    & $using:sendEvent 'renamed' $Event.SourceEventArgs.FullPath
+$renamed = Register-ObjectEvent -InputObject $watcher -EventName Renamed -MessageData $sendEvent -Action {
+    & $Event.MessageData 'renamed' $Event.SourceEventArgs.FullPath
 }
 $watcherError = Register-ObjectEvent -InputObject $watcher -EventName Error -Action {
     $exception = $Event.SourceEventArgs.GetException()

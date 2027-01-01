@@ -15,6 +15,17 @@ SentinelPS is a defensive learning project for explainable PowerShell risk analy
 - Regression tests for detector rules, API authorization, timestamp normalization, SQLite transaction lifecycle, unified summaries, incident ordering, file-change burst escalation, and optional ML artifact generation.
 - Explicit UI warning that analyzed commands are never executed and that response is not automatic.
 
+## Quick start: Windows one-command launcher
+
+From the repository root in PowerShell:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\\scripts\\Start-SentinelPS.ps1
+```
+
+The launcher installs missing local dependencies, creates a backend virtual environment, starts the API and Vite dashboard in separate local PowerShell windows, and prints a fresh bearer token for the dashboard connection panel. Open `http://127.0.0.1:5173`. The API remains bound to `127.0.0.1`; no cloud account or paid hosting is required.
+
 ## Quick start: dashboard
 
 Requirements: Node.js and npm.

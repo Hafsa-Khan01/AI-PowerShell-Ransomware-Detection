@@ -21,6 +21,23 @@ def test_analyze_requires_token():
     assert response.status_code == 401
 
 
+def test_public_demo_analyze_never_executes_or_persists_command():
+    response = client.post(
+        "/api/demo/analyze",
+        json={"command": "vssadmin.exe delete shadows /all /quiet"},
+    )
+    assert response.status_code == 200
+    assert response.json()["command_executed"] is False
+    assert response.json()["persisted"] is False
+    assert response.json()["analysis_mode"] == "public_demo_rules"
+    assert response.json()["finding"]["verdict"] == "CRITICAL"
+
+
+def test_public_demo_analyze_limits_command_size():
+    response = client.post("/api/demo/analyze", json={"command": "x" * 4097})
+    assert response.status_code == 422
+
+
 def test_analyze_never_executes_command():
     response = client.post(
         "/api/analyze",
@@ -98,7 +115,6 @@ def test_ml_endpoint_explains_model_missing(monkeypatch):
     assert response.status_code == 503
 
 
-
 def test_event_timestamp_requires_timezone():
     event = {
         "source_event_id": "TESTPC:bad-time",
@@ -134,7 +150,6 @@ def test_ml_endpoint_handles_corrupt_model_artifact(tmp_path, monkeypatch):
     assert "could not be loaded" in response.json()["detail"]
 
 
-
 def test_database_context_closes_connection(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "connection-lifecycle.db")
     with main.database() as connection:
@@ -161,7 +176,6 @@ def test_database_context_rolls_back_failed_transaction(tmp_path, monkeypatch):
     assert count == 0
 
 
-
 def test_summary_includes_powershell_and_file_behavior_metrics(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "summary-test.db")
     powershell_event = {
@@ -179,7 +193,7 @@ def test_summary_includes_powershell_and_file_behavior_metrics(tmp_path, monkeyp
         "extension": ".txt",
         "size_bytes": 32,
     }
-    assert client.post("/api/events", headers=AUTH, json={"events": [powerShell_event]}).status_code == 200
+    assert client.post("/api/events", headers=AUTH, json={"events": [powershell_event]}).status_code == 200
     assert client.post("/api/behavior/events", headers=AUTH, json=file_event).status_code == 200
 
     response = client.get("/api/summary", headers=AUTH)
@@ -188,7 +202,6 @@ def test_summary_includes_powershell_and_file_behavior_metrics(tmp_path, monkeyp
     assert summary["total"] == 1
     assert summary["file_behavior"]["total"] == 1
     assert summary["file_behavior"]["benign"] == 1
-
 
 
 def test_incident_timeline_sorts_legacy_timestamp_formats_chronologically(tmp_path, monkeypatch):
@@ -211,7 +224,6 @@ def test_incident_timeline_sorts_legacy_timestamp_formats_chronologically(tmp_pa
     assert evidence == ["later event", "earlier event"]
 
 
-
 def test_suspicious_extension_burst_is_critical_and_groups_the_window(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "suspicious-extension-burst.db")
     for index in range(8):
@@ -232,3 +244,30 @@ def test_suspicious_extension_burst_is_critical_and_groups_the_window(tmp_path, 
     assert listing.status_code == 200
     assert listing.json()["count"] == 8
     assert all(item["verdict"] == "CRITICAL" for item in listing.json()["events"])
+
+
+def test_database_backup_requires_auth():
+    response = client.get("/api/backup")
+    assert response.status_code == 401
+
+
+def test_database_backup_downloads_consistent_sqlite_snapshot(tmp_path, monkeypatch):
+    database_path = tmp_path / "backup-source.db"
+    monkeypatch.setattr(main, "DB_PATH", database_path)
+    event = {
+        "source_event_id": "BACKUPPC:4104-1",
+        "timestamp": "2026-10-23T12:00:00Z",
+        "computer": "BACKUPPC",
+        "command_text": "Get-Service",
+    }
+    inserted = client.post("/api/events", headers=AUTH, json={"events": [event]})
+    assert inserted.status_code == 200
+
+    response = client.get("/api/backup", headers=AUTH)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/vnd.sqlite3")
+    backup_path = tmp_path / "downloaded-backup.sqlite3"
+    backup_path.write_bytes(response.content)
+    with sqlite3.connect(backup_path) as backup:
+        count = backup.execute("SELECT COUNT(*) FROM endpoint_events").fetchone()[0]
+    assert count == 1

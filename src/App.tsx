@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import './App.css'
 
 type Verdict = 'CRITICAL' | 'HIGH' | 'BENIGN'
 type LogEntry = {
   id: string
   timestamp: string
-  pid: number
+  pid: number | null
   context?: string
   user: string
   command: string
@@ -14,7 +14,7 @@ type LogEntry = {
   mitre: string
   action: string
   details: string
-  source?: 'DEMO SAMPLE' | 'WINDOWS EVENT LOG' | 'LOCAL API ANALYSIS'
+  source?: 'DEMO SAMPLE' | 'WINDOWS EVENT LOG' | 'FILE BEHAVIOR' | 'LOCAL API ANALYSIS' | 'LOCAL RULE ANALYSIS'
 }
 type Incident = { id: number; timestamp: string; computer: string; source: string; verdict: string; score: number; explanation: string; evidence: string }
 type Finding = {
@@ -43,7 +43,7 @@ const DETECTION_RULES: Array<{
   { pattern: /\bset-mppreference\b.*\bDisableRealtimeMonitoring\s+\$true\b/i, score: 96, category: 'DEFENSE IMPAIRMENT', label: 'Defender tampering', technique: 'Disable or modify security tools', mitre: 'T1562.001', details: 'Potential attempt to disable Microsoft Defender real-time monitoring; verify administrative intent.', indicator: 'Defender real-time protection disabled' },
   { pattern: /\b(reg(?:\.exe)?\s+add|new-itemproperty|set-itemproperty)\b.*\\software\\microsoft\\windows\\currentversion\\run(?:once)?\b/i, score: 82, category: 'PERSISTENCE', label: 'Registry Run / RunOnce', technique: 'Registry Run Keys / Startup Folder', mitre: 'T1547.001', details: 'A command writes to a Windows Run or RunOnce startup key; validate the executable and change authorization.', indicator: 'Run or RunOnce registry persistence' },
   { pattern: /\bschtasks(?:\.exe)?\b.*\/create\b/i, score: 78, category: 'PERSISTENCE', label: 'Scheduled task creation', technique: 'Scheduled Task', mitre: 'T1053.005', details: 'Scheduled task creation can establish persistence; inspect the task action, trigger and creator.', indicator: 'scheduled task creation' },
-  { pattern: /\bcertutil(?:\.exe)?\b.*\-urlcache\b.*\-f\b/i, score: 82, category: 'REMOTE CONTENT RETRIEVAL', label: 'Certutil retrieval', technique: 'Ingress tool transfer', mitre: 'T1105', details: 'Certutil URL cache retrieval can download remote content; inspect the source and resulting file.', indicator: 'certutil remote file retrieval' },
+  { pattern: /\bcertutil(?:\.exe)?\b.*-urlcache\b.*-f\b/i, score: 82, category: 'REMOTE CONTENT RETRIEVAL', label: 'Certutil retrieval', technique: 'Ingress tool transfer', mitre: 'T1105', details: 'Certutil URL cache retrieval can download remote content; inspect the source and resulting file.', indicator: 'certutil remote file retrieval' },
   { pattern: /\b(downloadstring|downloadfile|invoke-webrequest|start-bitstransfer)\b|net\.webclient/i, score: 68, category: 'REMOTE CONTENT RETRIEVAL', label: 'Remote content retrieval', technique: 'Ingress tool transfer', mitre: 'T1105', details: 'Remote content retrieval can be legitimate; inspect destination and execution context.', indicator: 'remote content retrieval' },
   { pattern: /-encodedcommand|(?:^|\s)-enc(?:\s|$)|executionpolicy\s+bypass/i, score: 72, category: 'OBFUSCATION / POLICY BYPASS', label: 'Encoded / bypass arguments', technique: 'Obfuscated files or information', mitre: 'T1027', details: 'Encoded or policy-bypass arguments merit review but are not proof of malware.', indicator: 'encoded or bypass argument' },
   { pattern: /\b(start-process|invoke-expression|\biex\b)\b/i, score: 60, category: 'DYNAMIC EXECUTION', label: 'Dynamic execution', technique: 'Command and scripting interpreter', mitre: 'T1059.001', details: 'Dynamic execution can hide intent; review the full command chain.', indicator: 'dynamic execution' },
@@ -61,13 +61,7 @@ const presets: Preset[] = [
   { label: 'Read recent system events', kind: 'safe', command: 'Get-WinEvent -LogName System -MaxEvents 10', description: 'Reads recent system events without clearing logs.' },
 ]
 
-const initialLogs: LogEntry[] = [
-  { id: 'LOG-8821', timestamp: '2026-10-23 14:22:01', pid: 4928, user: 'SYSTEM\\svc_adm', command: 'vssadmin.exe delete shadows /all /quiet', score: 98, verdict: 'CRITICAL', mitre: 'T1490', action: 'SIMULATED BLOCK', details: 'Recovery inhibition pattern detected.' },
-  { id: 'LOG-8820', timestamp: '2026-10-23 14:21:48', pid: 1840, user: 'CORP\\jsmith', command: 'Get-Process | Where-Object {$_.CPU -gt 10}', score: 2, verdict: 'BENIGN', mitre: '—', action: 'MONITOR ONLY', details: 'Routine process resource query.' },
-  { id: 'LOG-8819', timestamp: '2026-10-23 14:20:12', pid: 8812, user: 'SYSTEM\\NetworkService', command: 'wevtutil.exe cl Security', score: 96, verdict: 'CRITICAL', mitre: 'T1070.001', action: 'SIMULATED BLOCK', details: 'Security event log clearing pattern detected.' },
-  { id: 'LOG-8818', timestamp: '2026-10-23 14:18:55', pid: 3012, user: 'CORP\\admin_p', command: "Get-Service | Where-Object {$_.Status -eq 'Running'}", score: 1, verdict: 'BENIGN', mitre: '—', action: 'MONITOR ONLY', details: 'Service status inspection.' },
-  { id: 'LOG-8817', timestamp: '2026-10-23 14:15:20', pid: 6104, user: 'CORP\\mwilson', command: 'powershell -nop -w hidden -c DownloadString(...)', score: 99, verdict: 'CRITICAL', mitre: 'T1105', action: 'SIMULATED BLOCK', details: 'Hidden remote script retrieval indicators detected.' },
-]
+const initialLogs: LogEntry[] = []
 
 function analyzeCommand(raw: string): Finding {
   const command = raw.trim()
@@ -112,82 +106,69 @@ function analyzeCommand(raw: string): Finding {
   }
 }
 
-function timeNow() {
-  return new Date().toLocaleString('sv-SE', { hour12: false }).replace('T', ' ').slice(0, 19)
-}
 
 function App() {
-  const [activeTab, setActiveTab] = useState<'evaluator' | 'telemetry' | 'architecture' | 'analytics' | 'incidents'>('evaluator')
+  const [activeTab, setActiveTab] = useState<'overview' | 'evaluator' | 'telemetry' | 'architecture' | 'analytics' | 'incidents'>('overview')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [commandInput, setCommandInput] = useState(presets[0].command)
   const [result, setResult] = useState<Finding>(() => analyzeCommand(presets[0].command))
   const [logs, setLogs] = useState<LogEntry[]>(initialLogs)
   const [filter, setFilter] = useState<'ALL' | Verdict>('ALL')
-  const [autoContainment, setAutoContainment] = useState(false)
-  const [notice, setNotice] = useState('Demo mode · no operating-system processes are modified')
-  const [apiBase, setApiBase] = useState('http://127.0.0.1:8000')
+  const [notice, setNotice] = useState('Local analysis mode · commands are analyzed as text and never executed')
+  const [apiBase, setApiBase] = useState('https://sentinelps-production.up.railway.app')
   const [apiToken, setApiToken] = useState('')
   const [apiStatus, setApiStatus] = useState('Not connected')
+  const [apiConnected, setApiConnected] = useState(false)
   const [apiBusy, setApiBusy] = useState(false)
+  const [backupBusy, setBackupBusy] = useState(false)
+  const [backupStatus, setBackupStatus] = useState('Backups contain endpoint telemetry; store them securely.')
   const [backendAnalysisBusy, setBackendAnalysisBusy] = useState(false)
-  const [backendAnalysisStatus, setBackendAnalysisStatus] = useState('Optional: enter the API bearer token to analyze with the backend rules.')
+  const [backendAnalysisStatus, setBackendAnalysisStatus] = useState('Live Railway API demo is available without sharing a secret token.')
   const [apiSummary, setApiSummary] = useState<{total:number;critical:number;high:number;benign:number;file_behavior:{total:number;critical:number;high:number;benign:number}} | null>(null)
   const [incidents, setIncidents] = useState<Incident[]>([])
   const [mlCommand, setMlCommand] = useState('Get-Service')
   const [mlStatus, setMlStatus] = useState('Train the optional baseline model on the backend to enable ML analysis.')
   const [mlBusy, setMlBusy] = useState(false)
 
-  const counts = useMemo(() => ({
-    total: logs.length,
-    critical: logs.filter((item) => item.verdict === 'CRITICAL').length,
-    benign: logs.filter((item) => item.verdict === 'BENIGN').length,
-    high: logs.filter((item) => item.verdict === 'HIGH').length,
-  }), [logs])
-
   const runAnalysis = (value = commandInput) => {
     const finding = analyzeCommand(value)
     setCommandInput(value)
     setResult(finding)
     const isThreat = finding.verdict !== 'BENIGN'
-    const entry: LogEntry = {
-      id: `LOG-${Date.now().toString().slice(-6)}`,
-      timestamp: timeNow(),
-      pid: Math.floor(1000 + Math.random() * 8000),
-      user: 'DEMO\\InteractiveSession',
-      command: value.trim() || '(empty input)',
-      score: finding.score,
-      verdict: finding.verdict,
-      mitre: finding.mitre,
-      action: isThreat ? (autoContainment ? 'SIMULATED BLOCK' : 'REVIEW REQUIRED') : 'MONITOR ONLY',
-      details: finding.details,
-    }
-    setLogs((previous) => [entry, ...previous].slice(0, 100))
-    setNotice(isThreat ? (autoContainment ? 'Demo containment decision recorded. No process was terminated.' : 'Threat flagged for analyst review. No process was terminated.') : 'Low-risk result recorded in demo telemetry.')
+    setNotice(isThreat
+      ? 'Local preview only: a rule matched this text. This result was not sent to the backend and is not endpoint telemetry.'
+      : 'Local preview only: no configured browser rule matched. This result was not saved as endpoint telemetry.')
     setActiveTab('evaluator')
   }
 
-  const connectLocalApi = async () => {
+  const connectLocalApi = useCallback(async (silent = false) => {
     const base = apiBase.trim().replace(/\/$/, '')
-    if (!base || !apiToken.trim()) {
-      setApiStatus('Enter the local API URL and bearer token')
+    const token = apiToken.trim()
+    if (!base || !token) {
+      if (!silent) setApiStatus('Enter the live API URL and bearer token')
       return
     }
-    setApiBusy(true)
-    setApiStatus('Connecting…')
+    if (!silent) {
+      setApiBusy(true)
+      setApiStatus('Connecting to live telemetry…')
+    }
     try {
       const health = await fetch(`${base}/health`)
       if (!health.ok) throw new Error('Health check failed')
-      const headers = { Authorization: `Bearer ${apiToken.trim()}` }
-      const [summaryResponse, eventsResponse, incidentsResponse] = await Promise.all([
+      const headers = { Authorization: `Bearer ${token}` }
+      const [summaryResponse, eventsResponse, behaviorResponse, incidentsResponse] = await Promise.all([
         fetch(`${base}/api/summary`, { headers }),
         fetch(`${base}/api/events?limit=100`, { headers }),
+        fetch(`${base}/api/behavior/events?limit=100`, { headers }),
         fetch(`${base}/api/incidents?limit=100`, { headers }),
       ])
-      const protectedResponses = [summaryResponse, eventsResponse, incidentsResponse]
-      if (protectedResponses.some((response) => response.status === 401)) throw new Error('Token rejected. Check the token used to start the API.')
-      if (protectedResponses.some((response) => response.status === 503)) throw new Error('Protected API is unavailable. Set SENTINELPS_API_TOKEN in the backend terminal and restart the API.')
+      const protectedResponses = [summaryResponse, eventsResponse, behaviorResponse, incidentsResponse]
+      if (protectedResponses.some((response) => response.status === 401)) throw new Error('Token rejected. Check the collector/API token.')
+      if (protectedResponses.some((response) => response.status === 503)) throw new Error('Protected API is unavailable. Check the Railway API token configuration.')
       if (protectedResponses.some((response) => !response.ok)) throw new Error('API request failed')
       const summary = await summaryResponse.json()
       const payload = await eventsResponse.json()
+      const behaviorPayload = await behaviorResponse.json()
       const incidentPayload = await incidentsResponse.json()
       setIncidents(incidentPayload.incidents ?? [])
       setApiSummary(summary)
@@ -197,7 +178,7 @@ function App() {
       }) => ({
         id: `API-${event.id}`,
         timestamp: event.timestamp,
-        pid: 0,
+        pid: null,
         context: `Windows Event ID ${event.windows_event_id}`,
         user: `${event.computer}\\\\${event.username}`,
         command: event.command_text,
@@ -208,58 +189,101 @@ function App() {
         details: event.details,
         source: 'WINDOWS EVENT LOG',
       }))
-      setLogs(liveLogs)
-      setApiStatus(`Connected · ${liveLogs.length} persisted endpoint events loaded`)
-      setNotice('Connected to the local API. Alerts are detections only; no endpoint response is performed.')
+      const fileLogs: LogEntry[] = (behaviorPayload.events ?? []).map((event: {
+        id: number; timestamp: string; computer: string; event_type: string;
+        path: string; extension: string; size_bytes: number; score: number;
+        verdict: Verdict; explanation: string;
+      }) => ({
+        id: `FILE-${event.id}`,
+        timestamp: event.timestamp,
+        pid: null,
+        context: `File metadata · ${event.event_type} · ${event.extension || 'no extension'} · ${event.size_bytes} bytes`,
+        user: event.computer,
+        command: event.path,
+        score: event.score,
+        verdict: event.verdict,
+        mitre: '—',
+        action: event.verdict === 'BENIGN' ? 'MONITOR ONLY' : 'ALERT · REVIEW',
+        details: event.explanation,
+        source: 'FILE BEHAVIOR',
+      }))
+      const combinedLogs = [...liveLogs, ...fileLogs]
+        .sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp))
+        .slice(0, 100)
+      setLogs(combinedLogs)
+      setApiConnected(true)
+      if (!silent) {
+        setApiStatus(`LIVE · ${liveLogs.length} PowerShell + ${fileLogs.length} file events · auto-refresh every 10s`)
+        setNotice('Connected to live Railway telemetry. Alerts are detections only; no endpoint response is performed.')
+      }
     } catch (error) {
-      setApiStatus(error instanceof Error ? error.message : 'Connection failed')
+      const message = error instanceof Error ? error.message : 'Connection failed'
+      setApiConnected(false)
+      setApiStatus(silent ? `Connection lost · ${message}` : message)
     } finally {
-      setApiBusy(false)
+      if (!silent) setApiBusy(false)
     }
+  }, [apiBase, apiToken])
+
+  useEffect(() => {
+    if (!apiConnected) return
+    const timer = window.setInterval(() => { void connectLocalApi(true) }, 10_000)
+    return () => window.clearInterval(timer)
+  }, [apiConnected, connectLocalApi])
+
+  const downloadDatabaseBackup = async () => {
+    const base = apiBase.trim().replace(/\/$/, '')
+    const token = apiToken.trim()
+    if (!base || !token) { setBackupStatus('Connect with the bearer token before downloading a backup.'); return }
+    setBackupBusy(true)
+    setBackupStatus('Creating a consistent SQLite snapshot…')
+    try {
+      const response = await fetch(base + '/api/backup', { headers: { Authorization: 'Bearer ' + token } })
+      if (!response.ok) throw new Error(response.status === 401 ? 'Token rejected. Reconnect with the correct API token.' : 'Backup export failed (' + response.status + ').')
+      const blob = await response.blob()
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'sentinelps-backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.sqlite3'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+      setBackupStatus('Backup downloaded. Keep this file private; it contains endpoint telemetry.')
+    } catch (error) {
+      setBackupStatus(error instanceof Error ? error.message : 'Backup export failed.')
+    } finally { setBackupBusy(false) }
   }
 
   const runBackendAnalysis = async () => {
     const base = apiBase.trim().replace(/\/$/, '')
     const token = apiToken.trim()
-    if (!base || !token) {
-      setBackendAnalysisStatus('Enter the local API URL and bearer token first.')
+    if (!base) {
+      setBackendAnalysisStatus('The live API URL is missing.')
       return
     }
 
     setBackendAnalysisBusy(true)
-    setBackendAnalysisStatus('Sending command text to the local API for analysis…')
+    setBackendAnalysisStatus('Sending command text to the live Railway detection API…')
     try {
-      const response = await fetch(base + '/api/analyze', {
+      const endpoint = token ? '/api/analyze' : '/api/demo/analyze'
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (token) headers.Authorization = 'Bearer ' + token
+      const response = await fetch(base + endpoint, {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ command: commandInput }),
       })
-      const payload = await response.json() as { detail?: string; finding?: Finding }
-      if (!response.ok || !payload.finding) throw new Error(payload.detail || 'Backend analysis failed')
+      const payload = await response.json() as { detail?: string; finding?: Finding; analysis_mode?: string; command_executed?: boolean }
+      if (!response.ok || !payload.finding) throw new Error(payload.detail || 'Live backend analysis failed')
 
       const finding = payload.finding
       setResult(finding)
-      const isThreat = finding.verdict !== 'BENIGN'
-      const entry: LogEntry = {
-        id: 'API-ANALYSIS-' + Date.now(),
-        timestamp: timeNow(),
-        pid: 0,
-        context: 'Rule engine analysis · no process context',
-        user: 'LOCAL API / RULE ENGINE',
-        command: commandInput.trim() || '(empty input)',
-        score: finding.score,
-        verdict: finding.verdict,
-        mitre: finding.mitre,
-        action: isThreat ? 'ALERT · REVIEW' : 'MONITOR ONLY',
-        details: finding.details,
-        source: 'LOCAL API ANALYSIS',
-      }
-      setLogs((previous) => [entry, ...previous].slice(0, 100))
-      setBackendAnalysisStatus('Backend analysis complete · ' + finding.verdict + ' · score ' + finding.score)
-      setNotice('The local FastAPI rule engine analyzed the text. No command was executed.')
+      setBackendAnalysisStatus('LIVE API analysis complete · ' + finding.verdict + ' · score ' + finding.score + ' · preview only, not persisted as endpoint telemetry')
+      setNotice('Railway FastAPI analyzed the command text. It was not executed or persisted as an endpoint event.')
       setActiveTab('evaluator')
     } catch (error) {
-      setBackendAnalysisStatus(error instanceof Error ? error.message : 'Backend analysis failed')
+      setBackendAnalysisStatus(error instanceof Error ? error.message : 'Live backend analysis failed')
     } finally {
       setBackendAnalysisBusy(false)
     }
@@ -285,67 +309,96 @@ function App() {
   }
 
   const filteredLogs = logs.filter((log) => filter === 'ALL' || log.verdict === filter)
+  const eventBreakdown = {
+    total: logs.length,
+    critical: logs.filter((log) => log.verdict === 'CRITICAL').length,
+    high: logs.filter((log) => log.verdict === 'HIGH').length,
+    benign: logs.filter((log) => log.verdict === 'BENIGN').length,
+    powershell: logs.filter((log) => log.source === 'WINDOWS EVENT LOG').length,
+    files: logs.filter((log) => log.source === 'FILE BEHAVIOR').length,
+    techniques: Array.from(new Set(logs.map((log) => log.mitre).filter((mitre) => mitre && mitre !== '—')))
+      .map((mitre) => ({ mitre, count: logs.filter((log) => log.mitre === mitre).length }))
+      .sort((left, right) => right.count - left.count)
+      .slice(0, 6),
+  }
 
   return (
     <div className="app-shell">
       <header className="topbar">
+        <button className="mobile-menu-toggle" onClick={() => setSidebarOpen((open) => !open)} aria-label="Toggle navigation" aria-expanded={sidebarOpen}>☰</button>
         <div className="brand">
-          <div className="brand-mark"><span>✦</span></div>
+          <div className="brand-mark" aria-label="SentinelPS key logo"><svg className="brand-key-icon" viewBox="0 0 32 32" aria-hidden="true"><circle cx="10" cy="11" r="6" fill="none" stroke="currentColor" strokeWidth="2.4"/><circle cx="10" cy="11" r="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M14.5 15.5 27 28m-4-4 3-3m-7-1 3-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
           <div>
             <div className="brand-title">Sentinel<span>PS</span></div>
             <div className="brand-subtitle">POWERSHELL THREAT DETECTION LAB</div>
           </div>
         </div>
         <div className="topbar-right">
-          <span className="demo-pill"><i /> DEMO ENVIRONMENT</span>
+          <span className="demo-pill"><i /> {apiConnected ? "LIVE TELEMETRY" : "API DISCONNECTED"}</span>
           <span className="model-tag">HEURISTIC ENGINE · v1.0</span>
         </div>
       </header>
 
-      <main className="main">
+      <div className="workspace-shell">
+        <aside className={`sidebar ${sidebarOpen ? 'mobile-open' : ''}`} aria-label="Primary navigation">
+          <div className="sidebar-section-label">WORKSPACE</div>
+          {([
+            ['overview', '▦', 'Overview'],
+            ['evaluator', '⌘', 'Command evaluator'],
+            ['telemetry', '≋', 'Telemetry logs'],
+            ['incidents', '◷', 'Incident timeline'],
+            ['analytics', '▥', 'Rule analytics'],
+            ['architecture', '◇', 'Pipeline architecture'],
+          ] as const).map(([key, icon, label]) => (
+            <button key={key} className={`sidebar-link ${activeTab === key ? 'active' : ''}`} onClick={() => { setActiveTab(key); setSidebarOpen(false) }} title={label} aria-current={activeTab === key ? 'page' : undefined}>
+              <span className="sidebar-icon">{icon}</span><span className="sidebar-label">{label}</span>
+            </button>
+          ))}
+          <div className="sidebar-bottom">
+            <span className="sidebar-section-label">SYSTEM</span>
+            <div className="sidebar-status"><i /> <span className="sidebar-label">{apiConnected ? "Live API connected" : "Waiting for API connection"}</span></div>
+          </div>
+        </aside>
+        <main className="main">
+        {activeTab === 'overview' && <>
         <section className="page-heading">
           <div>
             <div className="eyebrow"><span className="eyebrow-line" /> SECURITY OPERATIONS CENTER</div>
             <h1>PowerShell Threat <span>Detection Pipeline</span></h1>
-            <p>Inspect command patterns, review risk signals, and explore a simulated response workflow.</p>
+            <p>Inspect PowerShell command patterns, review risk signals, and investigate local endpoint telemetry.</p>
           </div>
-          <div className="status-card"><span className="status-dot" /><div><strong>LOCAL ANALYSIS READY</strong><small>Rules evaluated in your browser</small></div></div>
+          <div className="status-card"><span className="status-dot" /><div><strong>{apiConnected ? "LIVE TELEMETRY CONNECTED" : "API CONNECTION REQUIRED"}</strong><small>{apiConnected ? "Showing events received by the backend" : "Connect the backend to load real endpoint data"}</small></div></div>
         </section>
 
-        <section className="metrics-grid" aria-label="Telemetry summary">
-          <Metric label="Events in log" value={String(counts.total).padStart(2, '0')} icon="▤" tone="cyan" detail="Current demo session" />
-          <Metric label="Critical alerts" value={String(counts.critical).padStart(2, '0')} icon="⚠" tone="red" detail="Requires investigation" />
-          <Metric label="High-risk alerts" value={String(counts.high).padStart(2, '0')} icon="⌁" tone="amber" detail="Analyst review" />
-          <Metric label="Low-risk events" value={String(counts.benign).padStart(2, '0')} icon="✓" tone="green" detail="No known rule matched" />
+        <section className="metrics-grid" aria-label="Live telemetry summary">
+          <Metric label="PowerShell events" value={apiConnected && apiSummary ? String(apiSummary.total).padStart(2, '0') : '—'} icon="▤" tone="cyan" detail={apiConnected ? "Backend records" : "Connect API to load"} />
+          <Metric label="Critical alerts" value={apiConnected && apiSummary ? String(apiSummary.critical).padStart(2, '0') : '—'} icon="⚠" tone="red" detail={apiConnected ? "Requires investigation" : "No live data loaded"} />
+          <Metric label="High-risk alerts" value={apiConnected && apiSummary ? String(apiSummary.high).padStart(2, '0') : '—'} icon="⌁" tone="amber" detail={apiConnected ? "Analyst review" : "No live data loaded"} />
+          <Metric label="File events" value={apiConnected && apiSummary ? String(apiSummary.file_behavior.total).padStart(2, '0') : '—'} icon="✓" tone="green" detail={apiConnected ? "Metadata telemetry" : "Connect API to load"} />
         </section>
+        </>}
 
-        <nav className="tabs" aria-label="Dashboard sections">
-          {([
-            ['evaluator', '⌘', 'Command evaluator'],
-            ['telemetry', '≋', 'Telemetry logs'],
-            ['architecture', '◇', 'Pipeline architecture'],
-            ['analytics', '▥', 'Rule analytics'],
-            ['incidents', '◷', 'Incident timeline'],
-          ] as const).map(([key, icon, label]) => (
-            <button key={key} className={`tab ${activeTab === key ? 'active' : ''}`} onClick={() => setActiveTab(key)}>
-              <span>{icon}</span>{label}
-            </button>
-          ))}
-        </nav>
-
+        {activeTab === 'overview' && <>
         <section className="panel api-connect-panel">
           <PanelHeader eyebrow="LOCAL BACKEND / OPTIONAL" title="Connect real endpoint telemetry" meta="READ-ONLY API" />
           <div className="api-connect-body">
             <div className="api-fields">
               <label>API URL<input value={apiBase} onChange={(event) => setApiBase(event.target.value)} placeholder="http://127.0.0.1:8000" /></label>
-              <label>Bearer token<input type="password" value={apiToken} onChange={(event) => setApiToken(event.target.value)} placeholder="Paste the local API token" autoComplete="off" /></label>
-              <button className="primary-btn" onClick={connectLocalApi} disabled={apiBusy}>{apiBusy ? 'Connecting…' : 'Connect & load events'}</button>
+              <label>Bearer token<input type="password" value={apiToken} onChange={(event) => setApiToken(event.target.value)} placeholder="Paste the live Railway API token" autoComplete="off" /></label>
+              <button className="primary-btn" onClick={() => void connectLocalApi()} disabled={apiBusy}>{apiBusy ? 'Connecting…' : 'Connect & load events'}</button>
             </div>
-            <div className="api-status-line"><span className={apiStatus.startsWith('Connected') ? 'api-status-dot connected' : 'api-status-dot'} />{apiStatus}</div>
+            <div className="api-status-line"><span className={(apiStatus.startsWith('Connected') || apiStatus.startsWith('LIVE')) ? 'api-status-dot connected' : 'api-status-dot'} />{apiStatus}</div>
+            <div className="api-backup-row"><button className="primary-btn" onClick={() => void downloadDatabaseBackup()} disabled={backupBusy || !apiToken.trim()}>{backupBusy ? 'Preparing backup…' : 'Download secure DB backup'}</button><span className="api-backup-status">{backupStatus}</span></div>
             {apiSummary && <div className="api-summary"><span>PowerShell events <b>{apiSummary.total}</b></span><span>PS critical <b>{apiSummary.critical}</b></span><span>PS high <b>{apiSummary.high}</b></span><span>File events <b>{apiSummary.file_behavior.total}</b></span><span>File alerts <b>{apiSummary.file_behavior.critical + apiSummary.file_behavior.high}</b></span></div>}
-            <p className="api-help">Run the local FastAPI service and read-only Windows collector from the setup guide. Connecting replaces the sample telemetry list with records stored by your local API. This dashboard never executes analyzed commands or blocks processes.</p>
+            <p className="api-help">Connect to the live Railway API using the bearer token, then run scripts/Collect-SentinelPS.ps1 on an authorized Windows machine. Live telemetry refreshes every 10 seconds. The collector reads Event ID 4104 only; it does not execute commands or block processes.</p>
           </div>
         </section>
+        <section className="overview-shortcuts">
+          <button className="overview-shortcut panel" onClick={() => setActiveTab('evaluator')}><span>⌘</span><strong>Command evaluator</strong><small>Inspect suspicious PowerShell commands</small><b>OPEN WORKSPACE ↗</b></button>
+          <button className="overview-shortcut panel" onClick={() => setActiveTab('telemetry')}><span>≋</span><strong>Telemetry logs</strong><small>Review recorded event activity</small><b>OPEN WORKSPACE ↗</b></button>
+          <button className="overview-shortcut panel" onClick={() => setActiveTab('incidents')}><span>◷</span><strong>Incident timeline</strong><small>Investigate events and evidence</small><b>OPEN WORKSPACE ↗</b></button>
+        </section>
+        </>}
 
         {activeTab === 'evaluator' && (
           <div className="content-grid">
@@ -361,7 +414,7 @@ function App() {
                   <span className="muted">{commandInput.length} characters</span>
                   <div className="analysis-actions">
                     <button className="primary-btn" onClick={() => runAnalysis()}><span>⌕</span> Analyze locally</button>
-                    <button className="secondary-btn" onClick={runBackendAnalysis} disabled={backendAnalysisBusy || !apiToken.trim()}>{backendAnalysisBusy ? 'Analyzing…' : 'Analyze with API'}</button>
+                    <button className="secondary-btn" onClick={runBackendAnalysis} disabled={backendAnalysisBusy}>{backendAnalysisBusy ? 'Analyzing…' : 'Analyze with live API'}</button>
                   </div>
                 </div>
                 <p className="analysis-api-status" role="status">{backendAnalysisStatus}</p>
@@ -396,11 +449,11 @@ function App() {
                 </div>
               </section>
               <section className="panel response-panel">
-                <PanelHeader eyebrow="03 / RESPONSE" title="SOAR response simulation" meta="MANUAL CONTROL" />
+                <PanelHeader eyebrow="03 / ANALYST WORKFLOW" title="Human-reviewed response" meta="NO AUTOMATED ACTIONS" />
                 <div className="panel-body">
-                  <div className="response-setting"><div><strong>Auto-containment mode</strong><small>Demo-only response simulation; real alerts always require analyst approval</small></div><button role="switch" aria-checked={autoContainment} className={`switch ${autoContainment ? 'on' : ''}`} onClick={() => setAutoContainment((enabled) => !enabled)}><i /></button></div>
-                  <div className="response-state"><span className={result.verdict === 'BENIGN' ? 'state-green' : 'state-red'}>{result.verdict === 'BENIGN' ? '●' : '▲'}</span><div><strong>{result.verdict === 'BENIGN' ? 'No rule triggered' : autoContainment ? 'Simulated containment' : 'Analyst review required'}</strong><small>{result.verdict === 'BENIGN' ? 'Continue monitoring in a real environment.' : 'No command is executed or terminated by this dashboard.'}</small></div></div>
+                  <div className="response-state"><span className={result.verdict === 'BENIGN' ? 'state-green' : 'state-red'}>{result.verdict === 'BENIGN' ? '●' : '▲'}</span><div><strong>{result.verdict === 'BENIGN' ? 'No configured rule matched' : 'Analyst review required'}</strong><small>{result.verdict === 'BENIGN' ? 'Continue monitoring and validate context in your environment.' : 'Validate the host, user, source and event context before deciding on a response.'}</small></div></div>
                   <div className="notice-line">{notice}</div>
+                  <div className="disclaimer"><span>ⓘ</span><p>SentinelPS never executes submitted commands, terminates processes, quarantines files, or modifies endpoints.</p></div>
                 </div>
               </section>
             </div>
@@ -411,7 +464,7 @@ function App() {
           <section className="panel">
             <PanelHeader eyebrow="LIVE SESSION / EVENTS" title="Telemetry & response log" meta={`${filteredLogs.length} EVENTS`} />
             <div className="table-tools"><div className="filter-group">{(['ALL', 'CRITICAL', 'HIGH', 'BENIGN'] as const).map((value) => <button key={value} onClick={() => setFilter(value)} className={`filter-btn ${filter === value ? 'selected' : ''}`}>{value}</button>)}</div><button className="secondary-btn" onClick={() => { setLogs([]); setNotice('Telemetry cleared for this browser session.') }}>Clear session log</button></div>
-            <div className="table-wrap"><table><thead><tr><th>EVENT / TIME</th><th>SOURCE</th><th>COMMAND</th><th>RISK</th><th>MITRE ID</th><th>RESPONSE</th></tr></thead><tbody>{filteredLogs.map((log) => <tr key={log.id}><td><strong className="log-id">{log.id}</strong><small className="table-sub">{log.timestamp}</small></td><td><span className={log.source && log.source !== 'DEMO SAMPLE' ? 'source-badge source-live' : 'source-badge source-demo'}>{log.source ?? 'DEMO SAMPLE'}</span></td><td><code className="command-cell">{log.command}</code><small className="table-sub">{log.user} · {log.context ?? (log.pid > 0 ? `PID ${log.pid}` : 'NO PROCESS CONTEXT')}</small></td><td><span className={`risk-badge ${log.verdict.toLowerCase()}`}>{log.verdict} · {log.score}</span></td><td><code>{log.mitre}</code></td><td><span className={log.verdict === 'BENIGN' ? 'action-safe' : 'action-block'}>{log.action}</span><small className="table-sub">{log.details}</small></td></tr>)}</tbody></table>{filteredLogs.length === 0 && <div className="empty-state">No events match this filter.</div>}</div>
+            <div className="table-wrap"><table><thead><tr><th>EVENT / TIME</th><th>SOURCE</th><th>COMMAND</th><th>RISK</th><th>MITRE ID</th><th>RESPONSE</th></tr></thead><tbody>{filteredLogs.map((log) => <tr key={log.id}><td><strong className="log-id">{log.id}</strong><small className="table-sub">{log.timestamp}</small></td><td><span className={log.source && log.source !== 'DEMO SAMPLE' ? 'source-badge source-live' : 'source-badge source-demo'}>{log.source ?? 'DEMO SAMPLE'}</span></td><td><code className="command-cell">{log.command}</code><small className="table-sub">{log.user} · {log.context ?? (log.pid !== null && log.pid > 0 ? `PID ${log.pid}` : 'NO PROCESS CONTEXT')}</small></td><td><span className={`risk-badge ${log.verdict.toLowerCase()}`}>{log.verdict} · {log.score}</span></td><td><code>{log.mitre}</code></td><td><span className={log.verdict === 'BENIGN' ? 'action-safe' : 'action-block'}>{log.action}</span><small className="table-sub">{log.details}</small></td></tr>)}</tbody></table>{filteredLogs.length === 0 && <div className="empty-state">No events match this filter.</div>}</div>
           </section>
         )}
 
@@ -422,7 +475,7 @@ function App() {
               <Stage number="01" icon="⌘" title="Command collection" description="Collect PowerShell command-line telemetry from approved endpoint logging sources." tags={['Script Block Logging', 'Event forwarding']} />
               <Stage number="02" icon="⌕" title="Normalization" description="Normalize whitespace, tokenize arguments, and extract suspicious behavior indicators." tags={['Tokenization', 'Feature extraction']} />
               <Stage number="03" icon="◈" title="Risk assessment" description="Evaluate explainable rules or a separately trained and validated model against features." tags={['Rules / ML model', 'Risk score']} />
-              <Stage number="04" icon="⛨" title="Response & audit" description="Send alerts to a reviewed SOAR workflow, log the decision, and preserve evidence." tags={['Analyst approval', 'Audit trail']} />
+              <Stage number="04" icon="⛨" title="Response & audit" description="Record alerts for human review and preserve evidence for investigation. No endpoint response is performed." tags={['Manual review', 'Evidence log']} />
             </div>
             <div className="architecture-note"><strong>Current implementation status</strong><p>The local FastAPI service accepts read-only PowerShell Event ID 4104 telemetry and metadata-only file activity, persists events in SQLite, and exposes a unified incident timeline. Rule analysis is explainable; the optional ML baseline must be trained locally. No endpoint blocking, process termination, quarantine, or live SOAR connector is implemented.</p></div>
           </section>
@@ -452,25 +505,32 @@ function App() {
 
         {activeTab === 'analytics' && (
           <div className="analytics-grid">
-            <section className="panel"><PanelHeader eyebrow="RULE COVERAGE" title="Detection categories" meta="CONFIGURED HEURISTICS" /><div className="panel-body bars">
-              {DETECTION_RULES.map((rule) => <div className="bar-item" key={rule.category + rule.label}><div><strong>{rule.label}</strong><span>{rule.mitre}</span></div><div className="bar-track"><i style={{ width: `${rule.score}%` }} /></div><small>{rule.score}/100 heuristic weight · not probability</small></div>)}
+            <section className="panel"><PanelHeader eyebrow="LIVE TELEMETRY / BREAKDOWN" title="Event risk analytics" meta={apiConnected ? "LIVE API DATA" : "WAITING FOR API"} /><div className="panel-body bars">
+              <div className="api-summary"><span>Total events <b>{eventBreakdown.total}</b></span><span>Critical <b>{eventBreakdown.critical}</b></span><span>High <b>{eventBreakdown.high}</b></span><span>Benign <b>{eventBreakdown.benign}</b></span></div>
+              {eventBreakdown.total > 0 ? <>
+                {[
+                  { label: 'Critical alerts', count: eventBreakdown.critical },
+                  { label: 'High-risk events', count: eventBreakdown.high },
+                  { label: 'Benign events', count: eventBreakdown.benign },
+                  { label: 'PowerShell Event Log', count: eventBreakdown.powershell },
+                  { label: 'File behavior events', count: eventBreakdown.files },
+                ].map((item) => <div className="bar-item" key={item.label}><div><strong>{item.label}</strong><span>{item.count} events</span></div><div className="bar-track"><i style={{ width: `${Math.round(item.count / eventBreakdown.total * 100)}%` }} /></div><small>{Math.round(item.count / eventBreakdown.total * 100)}% of loaded events</small></div>)}
+              </> : <div className="empty-state">{apiConnected ? 'No endpoint events have been received yet. Start the Windows collectors to populate live analytics.' : 'Connect the Railway API to load real event analytics. No demo values are displayed.'}</div>}
+            </div></section>
+            <section className="panel"><PanelHeader eyebrow="MITRE ATT&CK / OBSERVED" title="Technique breakdown" meta="FROM LIVE EVENTS" /><div className="panel-body bars">
+              {eventBreakdown.techniques.length > 0 ? eventBreakdown.techniques.map((item) => <div className="bar-item" key={item.mitre}><div><strong>{item.mitre}</strong><span>{item.count} events</span></div><div className="bar-track"><i style={{ width: `${Math.round(item.count / eventBreakdown.total * 100)}%` }} /></div><small>Observed in received Windows telemetry</small></div>) : <div className="empty-state">No MITRE-mapped live events yet. Technique counts will appear when matching endpoint events arrive.</div>}
             </div></section>
             <section className="panel"><PanelHeader eyebrow="ML BASELINE" title="Optional model inference" meta="SYNTHETIC DATASET" /><div className="panel-body ml-baseline">
               <label>PowerShell text for ML analysis<textarea rows={3} value={mlCommand} onChange={(event) => setMlCommand(event.target.value)} /></label>
               <button className="secondary-btn" onClick={runMlAnalysis} disabled={mlBusy}>{mlBusy ? 'Analyzing…' : 'Run ML baseline'}</button>
               <p>{mlStatus}</p>
-            </div></section>
-            <section className="panel"><PanelHeader eyebrow="MODEL TRANSPARENCY" title="What this prototype does" meta="READ BEFORE DEPLOYMENT" /><div className="panel-body checklist">
-              <div><span className="check yes">✓</span><p><strong>Explainable pattern matching</strong><small>Local rules look for a small set of suspicious command patterns.</small></p></div>
-              <div><span className="check yes">✓</span><p><strong>Session telemetry</strong><small>New analysis results are kept in browser memory during this session.</small></p></div>
-              <div><span className="check yes">✓</span><p><strong>Optional ML inference endpoint</strong><small>Train the small synthetic baseline locally; predictions are advisory and not production validated.</small></p></div>
-              <div><span className="check no">!</span><p><strong>No production model validation</strong><small>The dataset is synthetic and model confidence is not calibrated.</small></p></div>
-              <div><span className="check no">!</span><p><strong>No live endpoint response</strong><small>Containment is simulated; the dashboard does not kill processes.</small></p></div>
+              <div className="disclaimer"><span>ⓘ</span><p>Live analytics above are calculated from API events. ML inference remains an optional synthetic-data baseline, not production-validated.</p></div>
             </div></section>
           </div>
         )}
-        <footer className="footer"><span>SentinelPS <b>·</b> PowerShell Detection Lab</span><span>LOCAL DEMO ONLY <i /> NO LIVE RESPONSE ACTIONS</span></footer>
-      </main>
+        <footer className="footer"><span>SentinelPS <b>·</b> PowerShell Detection Lab</span><span>{apiConnected ? "LIVE TELEMETRY VIEW" : "AWAITING LIVE API"} <i /> NO AUTOMATED RESPONSE ACTIONS</span></footer>
+        </main>
+      </div>
     </div>
   )
 }
