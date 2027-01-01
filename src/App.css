@@ -792,3 +792,23 @@ header.topbar {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+
+/* Key + star brand mark: key sits before the existing ✦. */
+.brand-mark{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:2px!important;
+  font-size:14px!important;
+}
+.brand-key-icon{
+  width:21px;
+  height:21px;
+  flex:0 0 21px;
+  display:block;
+}
+.brand-mark>span{
+  line-height:1;
+  font-size:14px;
+}
