@@ -390,12 +390,12 @@ function App() {
           <div className="api-connect-body">
             <div className="api-fields">
               <label>API URL<input value={apiBase} onChange={(event) => setApiBase(event.target.value)} placeholder="http://127.0.0.1:8000" /></label>
-              <label>Bearer token<input type="password" value={apiToken} onChange={(event) => setApiToken(event.target.value)} placeholder="Paste the local API token" autoComplete="off" /></label>
+              <label>Bearer token<input type="password" value={apiToken} onChange={(event) => setApiToken(event.target.value)} placeholder="Paste the live Railway API token" autoComplete="off" /></label>
               <button className="primary-btn" onClick={() => void connectLocalApi()} disabled={apiBusy}>{apiBusy ? 'Connecting…' : 'Connect & load events'}</button>
             </div>
-            <div className="api-status-line"><span className={apiStatus.startsWith('Connected') ? 'api-status-dot connected' : 'api-status-dot'} />{apiStatus}</div>
+            <div className="api-status-line"><span className={(apiStatus.startsWith('Connected') || apiStatus.startsWith('LIVE')) ? 'api-status-dot connected' : 'api-status-dot'} />{apiStatus}</div>
             {apiSummary && <div className="api-summary"><span>PowerShell events <b>{apiSummary.total}</b></span><span>PS critical <b>{apiSummary.critical}</b></span><span>PS high <b>{apiSummary.high}</b></span><span>File events <b>{apiSummary.file_behavior.total}</b></span><span>File alerts <b>{apiSummary.file_behavior.critical + apiSummary.file_behavior.high}</b></span></div>}
-            <p className="api-help">Run the local FastAPI service and read-only Windows collector from the setup guide. Connecting replaces the sample telemetry list with records stored by your local API. This dashboard never executes analyzed commands or blocks processes.</p>
+            <p className="api-help">Connect to the live Railway API using the bearer token, then run scripts/Collect-SentinelPS.ps1 on an authorized Windows machine. Live telemetry refreshes every 10 seconds. The collector reads Event ID 4104 only; it does not execute commands or block processes.</p>
           </div>
         </section>
         <section className="overview-shortcuts">
