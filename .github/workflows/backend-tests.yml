@@ -2,9 +2,9 @@ name: SentinelPS validation
 
 on:
   push:
-    branches: [main, "feature/**", "fix/**", "design/**", "feat/**"]
+    branches: [main, "feature/**", "fix/**", "design/**", "feat/**", "work/**", "showcase/**"]
   pull_request:
-    branches: [main, "fix/**"]
+    branches: [main, "fix/**", "work/**", "showcase/**"]
 
 jobs:
   frontend:
