@@ -21,6 +21,23 @@ def test_analyze_requires_token():
     assert response.status_code == 401
 
 
+def test_public_demo_analyze_never_executes_or_persists_command():
+    response = client.post(
+        "/api/demo/analyze",
+        json={"command": "vssadmin.exe delete shadows /all /quiet"},
+    )
+    assert response.status_code == 200
+    assert response.json()["command_executed"] is False
+    assert response.json()["persisted"] is False
+    assert response.json()["analysis_mode"] == "public_demo_rules"
+    assert response.json()["finding"]["verdict"] == "CRITICAL"
+
+
+def test_public_demo_analyze_limits_command_size():
+    response = client.post("/api/demo/analyze", json={"command": "x" * 4097})
+    assert response.status_code == 422
+
+
 def test_analyze_never_executes_command():
     response = client.post(
         "/api/analyze",
