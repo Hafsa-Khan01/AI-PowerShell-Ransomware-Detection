@@ -256,12 +256,8 @@ function App() {
 
       const finding = payload.finding
       setResult(finding)
-      const isThreat = finding.verdict !== 'BENIGN'
-      setBackendAnalysisStatus('Live API analysis complete · ' + finding.verdict + ' · score ' + finding.score + ' · preview only, not persisted as endpoint telemetry')
+      setBackendAnalysisStatus('LIVE API analysis complete · ' + finding.verdict + ' · score ' + finding.score + ' · preview only, not persisted as endpoint telemetry')
       setNotice('Railway FastAPI analyzed the command text. It was not executed or persisted as an endpoint event.')
-      setActiveTab('evaluator')
-      setBackendAnalysisStatus('LIVE API analysis complete · ' + finding.verdict + ' · score ' + finding.score)
-      setNotice('Railway FastAPI analyzed the command text. No command was executed or persisted.')
       setActiveTab('evaluator')
     } catch (error) {
       setBackendAnalysisStatus(error instanceof Error ? error.message : 'Live backend analysis failed')
